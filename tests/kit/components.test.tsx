@@ -211,6 +211,30 @@ test('SpanRows: one row per entry, sanitised spans, NO_COLOR drops colours but k
 	}
 });
 
+test('SpanRows and Frame: a fade changes the colour only, never the text', async () => {
+	const rows = [[{text: '╭ '}, {text: 'agent', tone: 'info' as const, bold: true}, {text: ' ╮', tone: 'dim' as const}]];
+	const faded = rows.map(row => row.map(s => ({...s, fade: 0})));
+	const a = mountHarness(<SpanRows rows={rows} />);
+	const b = mountHarness(<SpanRows rows={faded} />);
+	await a.settle();
+	await b.settle();
+	assert.equal(plain(b.lastFrame()), plain(a.lastFrame()));
+	a.unmount();
+	b.unmount();
+
+	const frameRows = [
+		{text: `${ESC}[32mgreen${ESC}[0m x`, tone: 'plain' as const, styled: true as const},
+		{text: 'plain row', tone: 'warn' as const},
+	];
+	const c = mountHarness(<Frame rows={frameRows} width={20} />);
+	const d = mountHarness(<Frame rows={frameRows} width={20} fade={0} />);
+	await c.settle();
+	await d.settle();
+	assert.equal(plain(d.lastFrame()), plain(c.lastFrame()));
+	c.unmount();
+	d.unmount();
+});
+
 test('Frame: a styled row keeps SGR and drops other control sequences', async () => {
 	const rows = [{text: `${ESC}[32mgreen${ESC}[0m ${ESC}]0;t\u0007x${ESC}[2Jy`, tone: 'plain' as const, styled: true as const}];
 	const h = mountHarness(<Frame rows={rows} width={20} />);

@@ -1,6 +1,6 @@
 {
 	"name": "core",
-	"version": "0.23.19",
+	"version": "0.23.20",
 	"description": "Core module",
 	"runtime": "node",
 	"entry": "src/main.tsx",

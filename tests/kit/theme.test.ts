@@ -157,3 +157,18 @@ test('shell tone at every colour depth', () => {
 	assert.equal(toneSgr('shell', '16'), `${ESC}[35m`);
 	assert.equal(toneSgr('shell', 'none'), '');
 });
+
+test('withColorDepth keeps an async body pinned across awaits and releases after it settles', async () => {
+	const outer = colorDepth();
+	const pinned = withColorDepth('16', async () => {
+		await new Promise(r => setTimeout(r, 5));
+		const mid = colorDepth();
+		await new Promise(r => setTimeout(r, 5));
+		return [mid, colorDepth()];
+	});
+	assert.equal(colorDepth(), '16');
+	assert.deepEqual(await pinned, ['16', '16']);
+	assert.equal(colorDepth(), outer);
+	await assert.rejects(withColorDepth('none', async () => { throw new Error('x'); }), /x/);
+	assert.equal(colorDepth(), outer);
+});

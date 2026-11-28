@@ -157,3 +157,14 @@ test('pressed inverts only the top border row and keeps the widths', () => {
 	assert.deepEqual(rows.slice(1), rest.slice(1));
 	assert.deepEqual(boxRows({...options, pressed: false}), rest);
 });
+
+test('entering sets fade on every span of every row and keeps the widths', () => {
+	const options = {width: 30, height: 4, title: [{text: 'agent'}], meta: 'meta', footer: 'foot', body: [[{text: 'one', tone: 'add' as const}]]};
+	const rest = boxRows(options);
+	const rows = boxRows({...options, entering: 1});
+	assertShape(rows, 30, 4);
+	assert.ok(rows.every(row => row.every(s => s.fade === 1)));
+	assert.deepEqual(rows.map(plain), rest.map(plain));
+	assert.ok(rest.every(row => row.every(s => s.fade === undefined)));
+	assert.ok(boxRows({...options, entering: -1}).every(row => row.every(s => s.fade === undefined)));
+});

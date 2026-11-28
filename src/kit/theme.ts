@@ -151,11 +151,23 @@ export function colorDepth(env?: Readonly<Record<string, string | undefined>>): 
 
 export function withColorDepth<T>(depth: ColorDepth, fn: () => T): T {
 	overrides.push(depth);
+	const release = (): void => {
+		const at = overrides.lastIndexOf(depth);
+		if (at >= 0) overrides.splice(at, 1);
+	};
+	let result: T;
 	try {
-		return fn();
-	} finally {
-		overrides.pop();
+		result = fn();
+	} catch (err) {
+		release();
+		throw err;
 	}
+	// An async body keeps the pin until it settles, so a test can await inside it.
+	if (result !== null && typeof result === 'object' && typeof (result as {then?: unknown}).then === 'function') {
+		return (result as unknown as Promise<unknown>).finally(release) as unknown as T;
+	}
+	release();
+	return result;
 }
 
 export function resetColorDepthCacheForTests(): void {
@@ -186,9 +198,9 @@ export const SGR_ATTR = Object.freeze({
 	bgOff: `${ESC}[49m`,
 });
 
-type Layer = Attrs & {fg?: Hex | number; bg?: Hex | number};
+export type Layer = Attrs & {fg?: Hex | number; bg?: Hex | number};
 
-function layerOf(d: ToneDef, depth: ColorDepth): Layer {
+export function layerOf(d: ToneDef, depth: ColorDepth): Layer {
 	switch (depth) {
 		case 'truecolor':
 			return d.truecolor;
@@ -224,8 +236,9 @@ function colorCode(v: Hex | number, depth: ColorDepth, bg: boolean): string {
 	return String(i < 8 ? (bg ? 40 : 30) + i : (bg ? 100 : 90) + i - 8);
 }
 
-function paramsOf(d: ToneDef, depth: ColorDepth): string {
-	const l = layerOf(d, depth);
+const paramsOf = (d: ToneDef, depth: ColorDepth): string => layerParams(layerOf(d, depth), depth);
+
+export function layerParams(l: Layer, depth: ColorDepth): string {
 	const codes = attrCodes(l);
 	if (depth !== 'none') {
 		if (l.fg !== undefined) codes.push(colorCode(l.fg, depth, false));
@@ -288,6 +301,21 @@ function inkColor(v: Hex | number, depth: ColorDepth): string {
 
 const inkTables = new Map<Theme, Map<ColorDepth, Readonly<Record<ThemeTone, Readonly<InkToneProps>>>>>();
 
+export function layerInk(l: Layer, depth: ColorDepth): InkToneProps {
+	const p: InkToneProps = {};
+	if (depth !== 'none') {
+		if (l.fg !== undefined) p.color = inkColor(l.fg, depth);
+		if (l.bg !== undefined) p.backgroundColor = inkColor(l.bg, depth);
+	}
+	if (l.bold) p.bold = true;
+	if (l.dim) p.dimColor = true;
+	if (l.italic) p.italic = true;
+	if (l.underline) p.underline = true;
+	if (l.inverse) p.inverse = true;
+	if (l.strike) p.strikethrough = true;
+	return p;
+}
+
 function inkTable(depth: ColorDepth): Readonly<Record<ThemeTone, Readonly<InkToneProps>>> {
 	const theme = activeTheme();
 	let byDepth = inkTables.get(theme);
@@ -295,21 +323,7 @@ function inkTable(depth: ColorDepth): Readonly<Record<ThemeTone, Readonly<InkTon
 	let table = byDepth.get(depth);
 	if (!table) {
 		const t = {} as Record<ThemeTone, Readonly<InkToneProps>>;
-		for (const tone of THEME_TONES) {
-			const l = layerOf(theme[tone], depth);
-			const p: InkToneProps = {};
-			if (depth !== 'none') {
-				if (l.fg !== undefined) p.color = inkColor(l.fg, depth);
-				if (l.bg !== undefined) p.backgroundColor = inkColor(l.bg, depth);
-			}
-			if (l.bold) p.bold = true;
-			if (l.dim) p.dimColor = true;
-			if (l.italic) p.italic = true;
-			if (l.underline) p.underline = true;
-			if (l.inverse) p.inverse = true;
-			if (l.strike) p.strikethrough = true;
-			t[tone] = Object.freeze(p);
-		}
+		for (const tone of THEME_TONES) t[tone] = Object.freeze(layerInk(layerOf(theme[tone], depth), depth));
 		byDepth.set(depth, (table = Object.freeze(t)));
 	}
 	return table;

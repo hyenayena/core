@@ -2,7 +2,7 @@ import {sanitizeBlock} from '../hints/sanitize.js';
 import {stringCells, sliceCells, truncateCells} from '../hints/width.js';
 import {TONE_THEME, type Tone} from './types.js';
 
-export type Span = {text: string; tone?: Tone; bold?: boolean; inverse?: boolean};
+export type Span = {text: string; tone?: Tone; bold?: boolean; inverse?: boolean; fade?: number};
 
 export type SpanRow = Span[];
 
@@ -25,6 +25,7 @@ export type BoxOptions = {
 	highlight?: BoxHighlight;
 	badge?: BoxBadge;
 	pressed?: boolean;
+	entering?: number;
 };
 
 export type FrameOptions = {title?: string; footer?: string; tone?: Tone};
@@ -51,7 +52,13 @@ export function cleanRow(row: readonly Span[] | undefined): SpanRow {
 		if (typeof s !== 'object' || s === null) continue;
 		const text = cleanSpanText(s.text);
 		if (text === '') continue;
-		out.push({text, ...(isTone(s.tone) && {tone: s.tone}), ...(s.bold === true && {bold: true}), ...(s.inverse === true && {inverse: true})});
+		out.push({
+			text,
+			...(isTone(s.tone) && {tone: s.tone}),
+			...(s.bold === true && {bold: true}),
+			...(s.inverse === true && {inverse: true}),
+			...(typeof s.fade === 'number' && Number.isInteger(s.fade) && s.fade >= 0 && {fade: s.fade}),
+		});
 	}
 	return out;
 }
@@ -174,11 +181,13 @@ export function boxRows(options: BoxOptions): SpanRow[] {
 	}
 	const top = topBorder(width, title, meta, border);
 	const pressed = options.pressed === true;
-	return [
+	const rows = [
 		pressed ? top.map(s => ({...s, inverse: true})) : top,
 		...body.map(row => [{...border, text: '│ '}, ...exactRow(row, innerWidth), {...border, text: ' │'}]),
 		bottomBorder(width, footer, border),
 	];
+	const fade = options.entering;
+	return typeof fade === 'number' && Number.isInteger(fade) && fade >= 0 ? rows.map(row => row.map(s => ({...s, fade}))) : rows;
 }
 
 export function frameAround(rows: SpanRow[], width: number, options: FrameOptions = {}): SpanRow[] {

@@ -3,6 +3,7 @@ export {useViewHost, type ViewLayout} from '../view/use-view-host.js';
 export {Spinner, useSpinner, useSpinnerTick} from './Spinner.js';
 export {useFrame, useFrameDeadline, useReducedMotion} from './use-frame.js';
 export {useTween, useSettled} from './use-tween.js';
+export {useEnteringKeys, useEntering} from './use-entering.js';
 export {usePressFlash} from './use-press-flash.js';
 export {ListPicker, type ListPickerProps} from './ListPicker.js';
 export {StatusBar} from './StatusBar.js';
