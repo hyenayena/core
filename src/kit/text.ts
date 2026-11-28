@@ -159,6 +159,19 @@ export {
 } from './time.js';
 export {FRAME_MS, createFrameClock, frameClock, type ClockTimers, type FrameClock, type FrameClockOptions} from './frame-clock.js';
 export {MOTION_ENV, motionFromEnv, reducedMotion, motionFixedBy, subscribeMotion, setMotionPref, withReducedMotion} from './motion.js';
+export {
+	STREAM_PACE,
+	newPace,
+	paceArrive,
+	paceStep,
+	paceFlush,
+	pacePending,
+	safeCut,
+	type PaceArrival,
+	type PaceConfig,
+	type PaceOptions,
+	type PaceState,
+} from './stream-pace.js';
 export {GLYPHS, SPINNER, glyph, spinnerFrames, spinnerFrame, asciiGlyphs, type GlyphDef, type GlyphName} from './glyphs.js';
 export {
 	COLUMN_BREAKPOINTS,
