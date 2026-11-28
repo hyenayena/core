@@ -46,6 +46,17 @@ test('all done: header only, ok meter, done label on the right', () => {
 		assert.ok(rows[0]!.includes(ESC));
 	});
 });
+test('meter overrides the fill and holds the ok tone until it is full', () => {
+	withColorDepth('none', () => {
+		const items: ChecklistItem[] = [{text: 'a', state: 'done'}, {text: 'b', state: 'done'}];
+		assert.ok(run({items, meter: 0.5})[0]!.includes('▰▱'));
+	});
+	withColorDepth('16', () => {
+		const items: ChecklistItem[] = [{text: 'a', state: 'done'}];
+		assert.notEqual(raw({items, meter: 0.8})[0], raw({items})[0]);
+		assert.equal(raw({items, meter: 1})[0], raw({items})[0]);
+	});
+});
 test('flash goes right of the header and is cut to fit', () => {
 	withColorDepth('none', () => {
 		const rows = run({flash: 'Write all the tests', width: 36});

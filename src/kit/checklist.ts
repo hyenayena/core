@@ -17,6 +17,7 @@ export type ChecklistOptions = {
 	spinner?: string;
 	flash?: string;
 	doneLabel?: string;
+	meter?: number;
 	depth?: ColorDepth;
 	ascii?: boolean;
 };
@@ -54,8 +55,9 @@ export function checklistRows(o: ChecklistOptions): string[] {
 	const allDone = total > 0 && done === total;
 	const title = oneLine(o.title);
 	const count = `${done}/${total}`;
-	const meterTone: ThemeTone = allDone ? 'ok' : 'accent';
-	const meter = (cells: number): string => meterBar(total === 0 ? 0 : done / total, cells, {tone: meterTone, depth, ascii});
+	const shownMeter = o.meter ?? (total === 0 ? 0 : done / total);
+	const meterTone: ThemeTone = allDone && shownMeter >= 1 ? 'ok' : 'accent';
+	const meter = (cells: number): string => meterBar(shownMeter, cells, {tone: meterTone, depth, ascii});
 	const icon = paint(glyph('toolTask', {ascii}), 'muted', depth);
 	const head = (cells: number): string =>
 		[icon, bold(title, depth), paint(count, 'muted', depth), ...(cells > 0 ? [meter(cells)] : [])].join(' ');
