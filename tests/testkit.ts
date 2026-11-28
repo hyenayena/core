@@ -54,6 +54,7 @@ export function mountHarness(
 		lastFrame: () => [...chunks].reverse().find(c => c.replace(CONTROL_ONLY, '') !== '') ?? '',
 		allOutput: () => chunks.join(''),
 		frameCount: () => chunks.length,
+		frames: () => [...chunks],
 		resize: (columns: number, rows: number) => {
 			Object.assign(stdout, {columns, rows});
 			stdout.emit('resize');

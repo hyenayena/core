@@ -4,9 +4,7 @@ import type {VisibleRow} from '../transcript/scroll.js';
 import {sliceStyledCells, stripStyles} from '../transcript/wrap.js';
 import {sliceCells, truncateCells} from '../hints/width.js';
 import {inkTone} from '../kit/theme.js';
-
-export const scrollHint = (newer: number, keys = 'PgDn or Shift+↓') =>
-	`↓ ${newer} newer line${newer === 1 ? '' : 's'}${keys === '' ? '' : ` · ${keys}`}`;
+import {scrollHint} from '../transcript/scroll-hint.js';
 
 export type RowMarks = (row: VisibleRow) => [number, number] | undefined;
 
@@ -43,6 +41,8 @@ export default function Transcript({
 	notice,
 	columns,
 	pressed,
+	fresh = 0,
+	hintRef,
 }: {
 	rows: VisibleRow[];
 	newer: number;
@@ -51,7 +51,10 @@ export default function Transcript({
 	notice?: string | undefined;
 	columns?: number | undefined;
 	pressed?: string | undefined;
+	fresh?: number | undefined;
+	hintRef?: Ref<DOMElement>;
 }) {
+	const hint = scrollHint({below: newer, fresh});
 	return (
 		<>
 			<Box ref={boxRef} flexDirection="column" flexGrow={1} flexShrink={1} justifyContent="flex-end" overflow="hidden">
@@ -67,9 +70,9 @@ export default function Transcript({
 				)}
 			</Box>
 			{newer > 0 && (
-				<Box flexShrink={0}>
+				<Box ref={hintRef} flexShrink={0}>
 					<Text dimColor wrap="truncate-end">
-						{columns === undefined ? scrollHint(newer) : truncateCells(scrollHint(newer), columns)}
+						{columns === undefined ? hint : truncateCells(hint, columns)}
 					</Text>
 				</Box>
 			)}

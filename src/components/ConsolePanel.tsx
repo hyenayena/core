@@ -6,7 +6,7 @@ import {panelTitleRow} from '../panel/title.js';
 import type {PanelRow} from '../panel/sections.js';
 import ActivityLine from './ActivityLine.js';
 import type {ActivityReport} from '../kit/activity.js';
-import {scrollHint} from './Transcript.js';
+import {scrollHint} from '../transcript/scroll-hint.js';
 import {sliceStyledCells, styledCells} from '../transcript/wrap.js';
 
 export type ConsolePanelProps = {
@@ -24,6 +24,8 @@ export type ConsolePanelProps = {
 	hasView: boolean;
 	rows: readonly PanelRow[];
 	newer: number;
+	fresh?: number;
+	hintRef?: Ref<DOMElement>;
 	children: ReactNode;
 };
 
@@ -69,9 +71,9 @@ export default function ConsolePanel(p: ConsolePanelProps) {
 				</Box>
 			)}
 			{!p.hasView && p.newer > 0 && (
-				<Box flexShrink={0}>
+				<Box ref={p.hintRef} flexShrink={0}>
 					<Text {...inkTone('muted')} wrap="truncate-end">
-						{fit(scrollHint(p.newer, ''))}
+						{fit(scrollHint({below: p.newer, fresh: p.fresh ?? 0, keys: 'click'}))}
 					</Text>
 				</Box>
 			)}

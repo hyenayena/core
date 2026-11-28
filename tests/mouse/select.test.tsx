@@ -69,16 +69,17 @@ test('dragging over the transcript selects, highlights and copies the text', asy
 	await h.settle(60);
 	print('alpha beta gamma');
 	print('second line here');
+	print('third line there');
 	await h.settle(40);
-	const y1 = rowOf('alpha beta');
-	const y2 = rowOf('second line');
-	await send(press(7, y1));
+	const y1 = rowOf('second line');
+	const y2 = rowOf('third line');
+	await send(press(8, y1));
 	await send(drag(10, y1));
 	await send(drag(6, y2));
-	assert.ok(h.lastFrame().includes(`${INVERSE}beta gamma`), 'inverse highlight');
+	assert.ok(h.lastFrame().includes(`${INVERSE}line here`), 'inverse highlight');
 	await send(release(6, y2));
-	assert.ok(copied(h.allOutput(), 'beta gamma\nsecond'), 'copied with OSC 52');
-	assert.match(h.lastFrame(), /Copied 17 characters/);
+	assert.ok(copied(h.allOutput(), 'line here\nthird'), 'copied with OSC 52');
+	assert.match(h.lastFrame(), /Copied 15 characters/);
 	h.unmount();
 });
 

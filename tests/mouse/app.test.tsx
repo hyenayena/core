@@ -90,13 +90,13 @@ test('the wheel over the main transcript scrolls it and back', async () => {
 	const {h, send, fillMain} = setup();
 	await h.settle(60);
 	await fillMain();
-	assert.doesNotMatch(h.lastFrame(), /newer line/);
+	assert.doesNotMatch(h.lastFrame(), /rows? below/);
 	await send(wheelUp(10, 5));
-	assert.match(h.lastFrame(), /↓ 1 newer line · PgDn or Shift\+↓/);
+	assert.match(h.lastFrame(), /↓ 1 row below · click or End/);
 	assert.match(h.lastFrame(), /line-58/);
 	assert.doesNotMatch(h.lastFrame(), /line-59/);
 	await send(wheelDown(10, 5));
-	assert.doesNotMatch(h.lastFrame(), /newer line/);
+	assert.doesNotMatch(h.lastFrame(), /rows? below/);
 	assert.match(h.lastFrame(), /line-59/);
 	h.unmount();
 });
@@ -106,7 +106,7 @@ test('the wheel over the main view rows scrolls the transcript too', async () =>
 	await h.settle(60);
 	await fillMain();
 	await send(wheelUp(1, 30));
-	assert.match(h.lastFrame(), /↓ 1 newer line/);
+	assert.match(h.lastFrame(), /↓ 1 row below/);
 	assert.match(h.lastFrame(), /CHAT\[\] focused/, 'the view receives nothing');
 	h.unmount();
 });
@@ -122,14 +122,14 @@ test('the wheel over the panel scrolls the panel output only', async () => {
 	await send(wheelUp(80, 10));
 	await send(wheelUp(80, 10));
 	let frame = h.lastFrame();
-	assert.match(frame, /↓ 2 newer lines/);
-	assert.doesNotMatch(frame, /PgDn/, 'the panel hint has no keys, the transcript did not scroll');
+	assert.match(frame, /↓ 2 rows below/);
+	assert.doesNotMatch(frame, /End/, 'the panel hint says click only, the transcript did not scroll');
 	assert.doesNotMatch(frame, /row-59/);
 	assert.match(frame, /row-56/);
 	await send(wheelDown(80, 10));
 	await send(wheelDown(80, 10));
 	frame = h.lastFrame();
-	assert.doesNotMatch(frame, /newer line/);
+	assert.doesNotMatch(frame, /rows? below/);
 	assert.match(frame, /row-59/);
 	h.unmount();
 });
@@ -146,7 +146,7 @@ test('a scrolled panel stays on its lines while output arrives', async () => {
 	await send('\r', 120);
 	const frame = h.lastFrame();
 	assert.doesNotMatch(frame, /row-59/);
-	assert.match(frame, /newer line/);
+	assert.match(frame, /↓ \d+ new rows/);
 	h.unmount();
 });
 
@@ -176,8 +176,7 @@ test('a narrow screen sends everything to the console', async () => {
 	await send('zz');
 	assert.match(h.lastFrame(), /❯ zz/, 'the click kept the console focused');
 	await send(wheelUp(5, 5));
-	assert.match(h.lastFrame(), /↓ 1 newer line/);
-	assert.doesNotMatch(h.lastFrame(), /PgDn/);
+	assert.match(h.lastFrame(), /↓ 1 row below · click\b/);
 	h.unmount();
 });
 
@@ -187,7 +186,7 @@ test('without a main view the wheel scrolls the transcript', async () => {
 	await send('many');
 	await send('\r', 120);
 	await send(wheelUp(10, 5));
-	assert.match(h.lastFrame(), /↓ 1 newer line · PgDn/);
+	assert.match(h.lastFrame(), /↓ 1 row below · click or End/);
 	h.unmount();
 });
 
@@ -200,13 +199,13 @@ test('the Mouse preference off writes no mode switch and ignores the wheel; it a
 		await fillMain();
 		assert.ok(!h.allOutput().includes(MOUSE_ENABLE));
 		await send(wheelUp(10, 5));
-		assert.doesNotMatch(h.lastFrame(), /newer line/);
+		assert.doesNotMatch(h.lastFrame(), /rows? below/);
 		assert.doesNotMatch(h.lastFrame(), /\[</);
 		setPrefs({mouse: true});
 		await h.settle(60);
 		assert.ok(h.allOutput().includes(MOUSE_ENABLE));
 		await send(wheelUp(10, 5));
-		assert.match(h.lastFrame(), /↓ 1 newer line/);
+		assert.match(h.lastFrame(), /↓ 1 row below/);
 		setPrefs({mouse: false});
 		await h.settle(60);
 		assert.ok(h.allOutput().lastIndexOf(MOUSE_DISABLE) > h.allOutput().lastIndexOf(MOUSE_ENABLE));
@@ -303,7 +302,7 @@ test('a view returning true suppresses the transcript scroll', async () => {
 	await fillMain();
 	await send(wheelUp(5, 29));
 	assert.equal(seen.length, 1);
-	assert.doesNotMatch(h.lastFrame(), /newer line/);
+	assert.doesNotMatch(h.lastFrame(), /rows? below/);
 	h.unmount();
 });
 
@@ -320,7 +319,7 @@ for (const [label, handler] of [
 		await fillMain();
 		await send(wheelUp(5, 29));
 		assert.equal(seen.length, 1);
-		assert.match(h.lastFrame(), /↓ 1 newer line/);
+		assert.match(h.lastFrame(), /↓ 1 row below/);
 		h.unmount();
 	});
 }
@@ -415,5 +414,56 @@ test('with motion on, a press during the opening only finishes it and is not rou
 	assert.match(h.lastFrame(), /CHAT\[\] idle/, 'the finishing press did not focus the chat');
 	await send(click(10, 10));
 	assert.match(h.lastFrame(), /CHAT\[\] focused/);
+	h.unmount();
+});
+
+const ANSI = new RegExp(ESC + '\\[[0-9;?]*[A-Za-z]', 'g');
+const rowOf = (frame: string, re: RegExp) => frame.replace(ANSI, '').split('\n').findIndex(l => re.test(l));
+const belowCount = (frame: string) => Number(/↓ (\d+) rows? below/.exec(frame.replace(ANSI, ''))?.[1] ?? 0);
+
+test('a click on the transcript hint scrolls to the bottom', async () => {
+	const {h, send, fillMain} = setup();
+	await h.settle(60);
+	await fillMain();
+	await send(wheelUp(10, 5));
+	await send(wheelUp(10, 5));
+	const row = rowOf(h.lastFrame(), /rows below/);
+	assert.ok(row >= 0);
+	await send(click(3, row + 1));
+	assert.doesNotMatch(h.lastFrame(), /rows? below/);
+	assert.match(h.lastFrame(), /line-59/);
+	h.unmount();
+});
+
+test('a click on the panel hint scrolls the panel output to the bottom', async () => {
+	const {h, send} = setup();
+	await h.settle(60);
+	await send(CTRL_T);
+	await send('many');
+	await send('\r', 120);
+	await send(wheelUp(80, 10));
+	await send(wheelUp(80, 10));
+	const row = rowOf(h.lastFrame(), /rows below · click/);
+	assert.ok(row >= 0);
+	await send(click(80, row + 1));
+	assert.doesNotMatch(h.lastFrame(), /rows? below/);
+	assert.match(h.lastFrame(), /row-59/);
+	h.unmount();
+});
+
+test('with motion on, a press in the transcript during an ease only finishes it', async () => {
+	setMotionPref(false);
+	const {h, send, fillMain} = setup();
+	await h.settle(60);
+	await fillMain();
+	h.press(`${ESC}[5~`);
+	await h.settle(5);
+	const partial = belowCount(h.lastFrame());
+	await send(click(10, 5), 5);
+	const finished = belowCount(h.lastFrame());
+	assert.ok(partial > 0 && finished > partial, `${partial} -> ${finished}`);
+	assert.match(h.lastFrame(), /CHAT\[\] focused/, 'the press did not reach the chat');
+	await h.settle(300);
+	assert.equal(belowCount(h.lastFrame()), finished);
 	h.unmount();
 });

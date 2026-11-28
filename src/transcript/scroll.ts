@@ -107,8 +107,9 @@ export function visibleWindow(
 	rowsOf: RowsOf,
 	width: number,
 	maxRows: number,
-): {rows: VisibleRow[]; newer: number} {
-	if (lines.length === 0) return {rows: [], newer: 0};
+	since?: number,
+): {rows: VisibleRow[]; newer: number; fresh: number} {
+	if (lines.length === 0) return {rows: [], newer: 0, fresh: 0};
 	let i = lines.length - 1;
 	let h = 0;
 	if (anchor) {
@@ -120,6 +121,11 @@ export function visibleWindow(
 	}
 	let newer = h;
 	for (let j = i + 1; j < lines.length; j++) newer += count(lines, j, rowsOf, width);
+	let fresh = 0;
+	if (since !== undefined) {
+		for (let j = lines.length - 1; j > i && lines[j]!.id > since; j--) fresh += count(lines, j, rowsOf, width);
+		fresh = Math.min(newer, fresh);
+	}
 	const limit = Math.max(1, maxRows);
 	const out: VisibleRow[] = [];
 	for (let j = i; j >= 0 && out.length < limit; j--) {
@@ -131,7 +137,7 @@ export function visibleWindow(
 		}
 	}
 	out.reverse();
-	return {rows: out, newer};
+	return {rows: out, newer, fresh};
 }
 
 export function scrollAnchor(

@@ -387,7 +387,7 @@ test('the app fills the terminal and the transcript scrolls with PgUp/PgDn and S
 	await h.settle(60);
 	frame = h.lastFrame();
 	assert.doesNotMatch(frame, /line-59/);
-	assert.match(frame, /newer lines · PgDn or Shift\+↓/);
+	assert.match(frame, /rows below · click or End/);
 	h.press('\x1b[1;2B');
 	await h.settle(60);
 	h.press('\x1b[6~');
@@ -396,10 +396,10 @@ test('the app fills the terminal and the transcript scrolls with PgUp/PgDn and S
 	await h.settle(60);
 	frame = h.lastFrame();
 	assert.match(frame, /line-59/);
-	assert.doesNotMatch(frame, /newer line/);
+	assert.doesNotMatch(frame, /rows? below/);
 	h.press('\x1b[1;2A');
 	await h.settle(60);
-	assert.match(h.lastFrame(), /1 newer line ·/);
+	assert.match(h.lastFrame(), /1 row below ·/);
 	h.unmount();
 });
 

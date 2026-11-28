@@ -158,3 +158,19 @@ test('a line is rendered once per width however often it is asked for', () => {
 	lineText(l, 4);
 	assert.equal(calls, 2);
 });
+
+test('fresh counts the rows of lines printed since the given line, capped by newer', () => {
+	const rowsOf = createRowCache();
+	const lines = Array.from({length: 10}, () => line(2));
+	const a = scrollAnchor(lines, null, 3, rowsOf, W, 4);
+	const since = lines[9]!.id;
+	assert.equal(visibleWindow(lines, a, rowsOf, W, 4, since).fresh, 0);
+	assert.equal(visibleWindow(lines, a, rowsOf, W, 4).fresh, 0);
+	const more = [...lines, line(3), line(1)];
+	const window = visibleWindow(more, a, rowsOf, W, 4, since);
+	assert.equal(window.fresh, 4);
+	assert.equal(window.newer, 3 + 4);
+	assert.equal(visibleWindow(more, a, rowsOf, W, 4, more[10]!.id).fresh, 1);
+	const top = scrollAnchor(more, null, 100, rowsOf, W, 4);
+	assert.ok(visibleWindow(more, top, rowsOf, W, 4, since).fresh <= 4);
+});

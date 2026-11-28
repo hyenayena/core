@@ -6,7 +6,7 @@ import Prompt from './components/Prompt.js';
 import MountBoundary from './components/MountBoundary.js';
 import TitleBar from './components/TitleBar.js';
 import ConsolePanel from './components/ConsolePanel.js';
-import Transcript, {scrollHint} from './components/Transcript.js';
+import Transcript from './components/Transcript.js';
 import type {
 	Command,
 	CommandBridge,
@@ -52,6 +52,7 @@ import {runSuspended} from './view/suspend.js';
 import {frameMetrics} from './kit/frame-metrics.js';
 import {createPressFlash} from './kit/press-flash.js';
 import {createEasedSize, type EasedSize} from './kit/eased-size.js';
+import {createScrollEase, createWheelAccel, type ScrollEase} from './kit/scroll-ease.js';
 import {useEasedSize} from './kit/use-eased-size.js';
 import {usePressFlash} from './kit/use-press-flash.js';
 import {DEFAULT_PREFS, getPrefs, setPrefs, subscribePrefs} from './view/prefs.js';
@@ -494,6 +495,12 @@ export default function App({
 	);
 
 	const [anchor, setAnchor] = useState<Anchor | null>(null);
+	const anchorRef = useRef<Anchor | null>(null);
+	anchorRef.current = anchor;
+	const sinceRef = useRef<number | undefined>(undefined);
+	const newerRef = useRef(0);
+	const toBottomRef = useRef(false);
+	const wheel = useRef(createWheelAccel()).current;
 	const rowCache = useRef(createRowCache()).current;
 	const layoutOf = useRef(createLayoutCache(rowCache)).current;
 	const [selection, setSelectionState] = useState<Span | null>(null);
@@ -560,7 +567,13 @@ export default function App({
 		welcomeTimer.current = undefined;
 		const held = heldWelcome.current;
 		heldWelcome.current = [];
-		setLines(prev => [...(line ? [line] : []), ...held, ...prev].slice(-MAX_LINES));
+		// The printed line shows first, so it takes an id below the held lines to keep `lines` sorted by id.
+		setLines(prev => {
+			const rest = [...held, ...prev];
+			if (!line) return rest.slice(-MAX_LINES);
+			const id = rest.length > 0 ? Math.min(line.id, rest[0]!.id - 1) : line.id;
+			return [{...line, id}, ...rest].slice(-MAX_LINES);
+		});
 	};
 	useEffect(() => () => clearTimeout(welcomeTimer.current), []);
 	const printMain = (text: string, tone?: ThemeTone, options?: PrintOptions) => {
@@ -576,9 +589,33 @@ export default function App({
 		if (plain.length === 0) return;
 		printMain(plain.join('\n'), undefined, {render: w => renderStyled(styled, w, {color: colorDepth()})});
 	};
-	const scrollBy = (delta: number) => {
-		const viewport = anchoredViewport();
-		setAnchor(a => scrollAnchor(linesRef.current, a, delta, rowCache, widthRef.current, viewport));
+	const applyTranscript = (delta: number, last: boolean): boolean => {
+		const from = anchorRef.current;
+		let next = scrollAnchor(linesRef.current, from, delta, rowCache, widthRef.current, anchoredViewport());
+		if (last && toBottomRef.current) next = null;
+		if (last) toBottomRef.current = false;
+		const moved = !sameAnchor(next, from);
+		if (moved) {
+			anchorRef.current = next;
+			setAnchor(next);
+		}
+		return moved;
+	};
+	const applyTranscriptRef = useRef(applyTranscript);
+	applyTranscriptRef.current = applyTranscript;
+	const transcriptScroll = useRef<ScrollEase | undefined>(undefined);
+	transcriptScroll.current ??= createScrollEase((rows, last) => applyTranscriptRef.current(rows, last));
+	const scrollBy = (delta: number) => void applyTranscript(delta, false);
+	const scrollMain = (delta: number) => {
+		toBottomRef.current = false;
+		transcriptScroll.current?.by(delta);
+	};
+	const mainToBottom = () => {
+		const store = transcriptScroll.current;
+		const left = newerRef.current + (store?.remaining() ?? 0);
+		if (!store || left <= 0) return;
+		toBottomRef.current = true;
+		store.by(-left);
 	};
 	useEffect(() => {
 		const next = normalizeAnchor(lines, anchor, rowCache, width, anchoredViewport());
@@ -596,11 +633,16 @@ export default function App({
 	const panelRowsRef = useRef(panelRows);
 	panelRowsRef.current = panelRows;
 	const rowsSeen = useRef({count: 0, sections});
+	const panelFresh = useRef(0);
+	if (panelScroll === 0) panelFresh.current = 0;
 	useLayoutEffect(() => {
 		const grew = panelRows.length - rowsSeen.current.count;
 		const changed = rowsSeen.current.sections !== sections;
 		rowsSeen.current = {count: panelRows.length, sections};
-		if (changed && grew > 0 && panelScrollRef.current > 0) setPanelScroll(s => s + grew);
+		if (changed && grew > 0 && panelScrollRef.current > 0) {
+			panelFresh.current += grew;
+			setPanelScroll(s => s + grew);
+		}
 	});
 	const printPanel = (text: string, tone?: ThemeTone, options?: PrintOptions, sectionId?: number) => {
 		const render = typeof options?.render === 'function' ? options.render : undefined;
@@ -613,10 +655,41 @@ export default function App({
 		if (plain.length === 0) return;
 		printPanel(plain.join('\n'), undefined, {render: w => renderStyled(styled, w, {color: colorDepth()})}, sectionId);
 	};
-	const panelScrollBy = (delta: number) =>
-		setPanelScroll(s =>
-			Math.max(0, Math.min(Math.max(0, panelRowsRef.current.length - live.current.panelOutputRows), s + delta)),
-		);
+	const panelToBottomRef = useRef(false);
+	const applyOutput = (delta: number, last: boolean): boolean => {
+		const from = panelScrollRef.current;
+		const max = Math.max(0, panelRowsRef.current.length - live.current.panelOutputRows);
+		let next = Math.max(0, Math.min(max, from + delta));
+		if (last && panelToBottomRef.current) next = 0;
+		if (last) panelToBottomRef.current = false;
+		if (next === from) return false;
+		panelScrollRef.current = next;
+		setPanelScroll(next);
+		return true;
+	};
+	const applyOutputRef = useRef(applyOutput);
+	applyOutputRef.current = applyOutput;
+	const outputScroll = useRef<ScrollEase | undefined>(undefined);
+	outputScroll.current ??= createScrollEase((rows, last) => applyOutputRef.current(rows, last));
+	const scrollPanel = (delta: number) => {
+		panelToBottomRef.current = false;
+		outputScroll.current?.by(delta);
+	};
+	const panelToBottom = () => {
+		const store = outputScroll.current;
+		const left = panelScrollRef.current + (store?.remaining() ?? 0);
+		if (!store || left <= 0) return;
+		panelToBottomRef.current = true;
+		store.by(-left);
+	};
+	const cancelScrolls = () => {
+		toBottomRef.current = false;
+		panelToBottomRef.current = false;
+		transcriptScroll.current?.cancel();
+		outputScroll.current?.cancel();
+		wheel.reset();
+	};
+	useEffect(() => cancelScrolls, []);
 	const sideRef = useRef(side);
 	sideRef.current = side;
 	const printConsole = (text: string, tone?: ThemeTone, options?: PrintOptions, sectionId?: number) =>
@@ -698,6 +771,8 @@ export default function App({
 				if (target === 'main') {
 					onMain();
 					holdWelcome();
+					transcriptScroll.current?.cancel();
+					toBottomRef.current = false;
 					setAnchor(null);
 					clearSelection();
 					setMain({id, element});
@@ -713,6 +788,9 @@ export default function App({
 		clearSelection();
 		setLines([]);
 		setSections([]);
+		cancelScrolls();
+		anchorRef.current = null;
+		panelScrollRef.current = 0;
 		setAnchor(null);
 		setPanelScroll(0);
 	};
@@ -858,6 +936,10 @@ export default function App({
 
 	useInput((input, key) => {
 		panelEase.current?.finish();
+		if (!(key.pageUp || key.pageDown || key.end || (key.shift && (key.upArrow || key.downArrow)))) {
+			transcriptScroll.current?.finish();
+			outputScroll.current?.finish();
+		}
 		if (selectionRef.current || dragRef.current) clearSelection();
 		const direction = focusMove(key);
 		if (direction) {
@@ -874,10 +956,11 @@ export default function App({
 				return;
 			}
 			const page = Math.max(1, viewportHeight() - 1);
-			if (key.pageUp) scrollBy(page);
-			else if (key.pageDown) scrollBy(-page);
-			else if (key.shift && key.upArrow) scrollBy(1);
-			else if (key.shift && key.downArrow) scrollBy(-1);
+			if (key.pageUp) scrollMain(page);
+			else if (key.pageDown) scrollMain(-page);
+			else if (key.shift && key.upArrow) scrollMain(1);
+			else if (key.shift && key.downArrow) scrollMain(-1);
+			else if (key.end) mainToBottom();
 			return;
 		}
 		togglePanel();
@@ -889,6 +972,8 @@ export default function App({
 	const headerRef = useRef<DOMElement>(null);
 	const consoleBodyRef = useRef<DOMElement>(null);
 	const panelOutputRef = useRef<DOMElement>(null);
+	const panelHintRef = useRef<DOMElement>(null);
+	const transcriptHintRef = useRef<DOMElement>(null);
 	// The dynamic part of the screen; the transcript takes the remaining rows.
 	useEffect(() => {
 		const height = (ref: {current: DOMElement | null}): number => (ref.current ? measureElement(ref.current).height : 0);
@@ -950,6 +1035,7 @@ export default function App({
 		if (e.kind === 'drag') {
 			if (!drag || !box) return false;
 			const abs: Rect = measureElement(box);
+			transcriptScroll.current?.finish();
 			if (e.y < abs.y) scrollBy(1);
 			else if (e.y >= abs.y + abs.height) scrollBy(-1);
 			const head = markUnder(e, abs);
@@ -1058,6 +1144,13 @@ export default function App({
 				live.current = {...l, active: area};
 			}
 		}
+		if (e.kind === 'press' && e.button === 'left') {
+			const hit = (ref: {current: DOMElement | null}): boolean => !!ref.current && inside(measureElement(ref.current), e.x, e.y);
+			if (area === 'main' && hit(transcriptHintRef)) return mainToBottom();
+			if (area === 'panel' && !l.hasPanelView && hit(panelHintRef)) return panelToBottom();
+			if (area === 'main' && transcriptScroll.current?.moving() && hit(transcriptBoxRef)) return transcriptScroll.current.finish();
+			if (area === 'panel' && outputScroll.current?.moving() && hit(panelOutputRef)) return outputScroll.current.finish();
+		}
 		if (selectionMouse(e)) return;
 		if (e.kind === 'drag') return;
 		if (area === 'main' && l.side && l.hasHeader && headerRef.current) {
@@ -1083,8 +1176,9 @@ export default function App({
 		}
 		const delta = wheelDelta(e);
 		if (delta === 0) return;
-		if (!l.side || area === 'main') scrollBy(delta);
-		else if (!l.hasPanelView) panelScrollBy(delta);
+		const sign = delta > 0 ? 1 : -1;
+		if (!l.side || area === 'main') scrollMain(sign * wheel.rows(sign, 'main'));
+		else if (!l.hasPanelView) scrollPanel(sign * wheel.rows(sign, 'panel'));
 	};
 	const mouseHandler = useRef(handleMouse);
 	mouseHandler.current = handleMouse;
@@ -1145,14 +1239,19 @@ export default function App({
 				hasView={panelView !== null}
 				rows={shown}
 				newer={newer}
+				fresh={Math.min(panelFresh.current, newer)}
+				hintRef={panelHintRef}
 			>
 				{consoleBody(panelInner, drawGeo.panelRows - 1)}
 			</ConsolePanel>
 		);
 	};
 
-	const view = visibleWindow(lines, anchor, rowCache, width, rows);
+	if (anchor === null) sinceRef.current = undefined;
+	else sinceRef.current ??= lines.at(-1)?.id;
+	const view = visibleWindow(lines, anchor, rowCache, width, rows, sinceRef.current);
 	hintShown.current = view.newer > 0;
+	newerRef.current = view.newer;
 	shownRowsRef.current = view.rows;
 	const marks = selection
 		? (row: VisibleRow) => {
@@ -1161,7 +1260,7 @@ export default function App({
 				return line ? rowCells(row, selection, layoutOf(line, width)) : undefined;
 			}
 		: undefined;
-	const transcript = <Transcript pressed={pressed} rows={view.rows} newer={view.newer} boxRef={transcriptBoxRef} marks={marks} notice={copyNotice} columns={width} />;
+	const transcript = <Transcript pressed={pressed} rows={view.rows} newer={view.newer} fresh={view.fresh} hintRef={transcriptHintRef} boxRef={transcriptBoxRef} marks={marks} notice={copyNotice} columns={width} />;
 
 	const mainOuter = geo.mainColumns > 0 ? Math.min(geo.mainColumns, columns - panelShown) : undefined;
 	const gap = mainOuter === undefined ? 0 : columns - mainOuter - panelShown;

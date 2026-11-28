@@ -142,7 +142,7 @@ test('an unhandled wheel over the header does not scroll the transcript', async 
 	host().setHeader(<Header />);
 	await h.settle(60);
 	await send(wheelUp(5, rowOf('HEADER-1') + 1));
-	assert.doesNotMatch(h.lastFrame(), /newer line/);
+	assert.doesNotMatch(h.lastFrame(), /rows? below/);
 	h.unmount();
 });
 

@@ -161,6 +161,19 @@ export {FRAME_MS, createFrameClock, frameClock, type ClockTimers, type FrameCloc
 export {PRESS_FLASH_MS, createPressFlash, pressedRow, type PressFlash, type PressFlashOptions} from './press-flash.js';
 export {TWEEN_MS, ease, createTween, type Tween, type TweenOptions} from './tween.js';
 export {EASED_SIZE_MS, easedSizeSteps, createEasedSize, type EasedSize, type EasedSizeOptions} from './eased-size.js';
+export {
+	SCROLL_EASE_MS,
+	WHEEL_BURST_MS,
+	WHEEL_MAX_ROWS,
+	wheelBurstRows,
+	createWheelAccel,
+	createScrollEase,
+	scrollEaseSteps,
+	type WheelAccel,
+	type WheelAccelOptions,
+	type ScrollEase,
+	type ScrollEaseOptions,
+} from './scroll-ease.js';
 export {ENTERING_STEPS, HIGHLIGHT_STEPS, fadeTone, fadeInkTone, highlightTone, fadeStyled, paintSpanRow} from './entering.js';
 export {MOTION_ENV, motionFromEnv, reducedMotion, motionFixedBy, subscribeMotion, setMotionPref, withReducedMotion} from './motion.js';
 export {
