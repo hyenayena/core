@@ -51,6 +51,8 @@ import {actionAt, cleanActions} from './transcript/actions.js';
 import {runSuspended} from './view/suspend.js';
 import {frameMetrics} from './kit/frame-metrics.js';
 import {createPressFlash} from './kit/press-flash.js';
+import {createEasedSize, type EasedSize} from './kit/eased-size.js';
+import {useEasedSize} from './kit/use-eased-size.js';
 import {usePressFlash} from './kit/use-press-flash.js';
 import {DEFAULT_PREFS, getPrefs, setPrefs, subscribePrefs} from './view/prefs.js';
 import {areaAt, inside, toLocal, wheelDelta, type Rect} from './mouse/hit.js';
@@ -223,10 +225,18 @@ export default function App({
 
 	const side = main !== null;
 	const [dragShare, setDragShare] = useState<number | null>(null);
-	const geo = panelGeometry(columns, rows, panelOpen, dragShare ?? getPrefs().panelShare);
+	const panelShare = dragShare ?? getPrefs().panelShare;
+	const geo = panelGeometry(columns, rows, panelOpen, panelShare);
+	const panelEase = useRef<EasedSize | undefined>(undefined);
+	panelEase.current ??= createEasedSize();
+	panelEase.current.set(geo.split && panelOpen ? geo.panelColumns : 0, `${columns}x${rows}:${panelShare}`);
+	const panelShown = useEasedSize(panelEase.current) ?? 0;
+	const lastOpenGeo = useRef(geo);
+	if (panelOpen && geo.split) lastOpenGeo.current = geo;
+	const drawGeo = !panelOpen && panelShown > 0 ? lastOpenGeo.current : geo;
 	const consoleShown = !side || panelOpen;
 	const active: Focus = !side ? 'panel' : !panelOpen ? 'main' : focus;
-	const panelInner = side ? Math.max(1, geo.panelColumns - 2) : columns;
+	const panelInner = side ? Math.max(1, drawGeo.panelColumns - 2) : columns;
 	useEffect(() => {
 		if (active === 'panel') refreshCatalog();
 	}, [active]);
@@ -237,8 +247,8 @@ export default function App({
 	const activityShown = side && panelOpen && panelView === null && activityItems.length > 0;
 	const useAscii = asciiGlyphs(process.env);
 
-	const panelViewRows = side ? Math.max(1, geo.panelRows - 1) : Math.max(1, rows - 1);
-	const panelOutputRows = Math.max(0, geo.panelRows - 4 - (activityShown ? 1 : 0));
+	const panelViewRows = side ? Math.max(1, drawGeo.panelRows - 1) : Math.max(1, rows - 1);
+	const panelOutputRows = Math.max(0, drawGeo.panelRows - 4 - (activityShown ? 1 : 0));
 	const snapshot = {
 		columns,
 		active,
@@ -847,6 +857,7 @@ export default function App({
 	submitRef.current = handleSubmit;
 
 	useInput((input, key) => {
+		panelEase.current?.finish();
 		if (selectionRef.current || dragRef.current) clearSelection();
 		const direction = focusMove(key);
 		if (direction) {
@@ -1030,6 +1041,10 @@ export default function App({
 
 	const handleMouse = (e: MouseInputEvent) => {
 		if (!getPrefs().mouse) return;
+		if (panelEase.current?.moving() && (e.kind === 'press' || e.wheel !== undefined)) {
+			panelEase.current.finish();
+			return;
+		}
 		const l = live.current;
 		const touchedConsole = (e.kind === 'press' || e.wheel !== undefined) && l.side && l.panelOpen;
 		const panelRect = l.split && panelRef.current ? measureElement(panelRef.current) : undefined;
@@ -1119,19 +1134,19 @@ export default function App({
 				panelRef={panelRef}
 				bodyRef={consoleBodyRef}
 				outputRef={panelOutputRef}
-				columns={geo.panelColumns}
-				height={geo.panelRows}
+				columns={drawGeo.panelColumns}
+				height={drawGeo.panelRows}
 				width={panelWidth}
 				focused={active === 'panel'}
 				dragging={dragShare !== null}
-				split={geo.split}
+				split={drawGeo.split}
 				folds={hasFolds(sections) ? (expandAll ? 'fold' : 'unfold') : undefined}
 				activity={activityShown ? activityItems : []}
 				hasView={panelView !== null}
 				rows={shown}
 				newer={newer}
 			>
-				{consoleBody(panelInner, geo.panelRows - 1)}
+				{consoleBody(panelInner, drawGeo.panelRows - 1)}
 			</ConsolePanel>
 		);
 	};
@@ -1148,35 +1163,55 @@ export default function App({
 		: undefined;
 	const transcript = <Transcript pressed={pressed} rows={view.rows} newer={view.newer} boxRef={transcriptBoxRef} marks={marks} notice={copyNotice} columns={width} />;
 
+	const mainOuter = geo.mainColumns > 0 ? Math.min(geo.mainColumns, columns - panelShown) : undefined;
+	const gap = mainOuter === undefined ? 0 : columns - mainOuter - panelShown;
+	// The clipped panel must not reach the terminal's last column.
+	const panelBoxWidth = panelShown < drawGeo.panelColumns ? Math.max(0, panelShown - 1) : panelShown;
+
 	return (
 		<Box flexDirection="column" width={columns} height={rows}>
 			{main ? (
 				<Box flexDirection="row" flexGrow={1}>
 					<Box
-						flexDirection="column"
-						width={geo.mainColumns > 0 ? geo.mainColumns : undefined}
+						key="main"
+						width={mainOuter}
 						display={geo.mainColumns > 0 ? 'flex' : 'none'}
+						overflowX="hidden"
+						flexShrink={0}
 					>
-						{mainTitle !== undefined && <TitleBar {...mainTitle} columns={titleColumns(geo)} focused={!(panelOpen && geo.split && active === 'panel')} />}
-						{mainHeader !== undefined && mainHeader.id === main.id && (
-							<Box ref={headerRef} flexDirection="column" flexShrink={0} overflow="hidden">
+						<Box
+							flexDirection="column"
+							width={geo.mainColumns > 0 ? geo.mainColumns : undefined}
+							flexShrink={0}
+						>
+							{mainTitle !== undefined && <TitleBar {...mainTitle} columns={titleColumns(geo)} focused={!(panelOpen && geo.split && active === 'panel')} />}
+							{mainHeader !== undefined && mainHeader.id === main.id && (
+								<Box ref={headerRef} flexDirection="column" flexShrink={0} overflow="hidden">
+									<ViewLayoutContext.Provider value={mainLayout}>
+										<MountBoundary key={'h' + main.id} onError={error => settle('main', main.id, error)}>
+											{mainHeader.element as ReactNode}
+										</MountBoundary>
+									</ViewLayoutContext.Provider>
+								</Box>
+							)}
+							{transcript}
+							<Box ref={mainViewRef} flexDirection="column" flexShrink={0}>
 								<ViewLayoutContext.Provider value={mainLayout}>
-									<MountBoundary key={'h' + main.id} onError={error => settle('main', main.id, error)}>
-										{mainHeader.element as ReactNode}
+									<MountBoundary key={main.id} onError={error => settle('main', main.id, error)}>
+										{main.element as ReactNode}
 									</MountBoundary>
 								</ViewLayoutContext.Provider>
 							</Box>
-						)}
-						{transcript}
-						<Box ref={mainViewRef} flexDirection="column" flexShrink={0}>
-							<ViewLayoutContext.Provider value={mainLayout}>
-								<MountBoundary key={main.id} onError={error => settle('main', main.id, error)}>
-									{main.element as ReactNode}
-								</MountBoundary>
-							</ViewLayoutContext.Provider>
 						</Box>
 					</Box>
-					{panelOpen && panel()}
+					{gap > 0 && <Box key="gap" width={gap} flexShrink={0} />}
+					{(panelOpen || panelShown > 0) && (geo.split || panelShown > 0 ? (
+						<Box key="panel" width={panelBoxWidth} overflow="hidden" flexShrink={0}>
+							{panel()}
+						</Box>
+					) : (
+						<Box key="panel">{panel()}</Box>
+					))}
 				</Box>
 			) : (
 				<Box flexDirection="column" flexGrow={1}>

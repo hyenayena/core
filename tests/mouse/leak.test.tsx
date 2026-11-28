@@ -8,6 +8,10 @@ import {createInputProxy} from '../../src/mouse/input.js';
 import {createMouseTerminal} from '../../src/mouse/terminal.js';
 import {createFakeStdout, createFakeTty, mountHarness, wait} from '../testkit.js';
 import type {Command} from '../../../../src/api.js';
+import {beforeEach} from 'node:test';
+import {setMotionPref} from '../../src/kit/motion.js';
+
+beforeEach(() => setMotionPref(true));
 
 const ESC = '\x1b';
 const CTRL_T = '\x14';

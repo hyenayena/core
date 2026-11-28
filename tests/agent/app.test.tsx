@@ -10,6 +10,10 @@ import {createRegistry} from '../../src/commands.js';
 import {loadPrefs, setPrefs} from '../../src/view/prefs.js';
 import {mountHarness} from '../testkit.js';
 import type {Command, CommandContext, MountControl} from '../../../../src/api.js';
+import {beforeEach} from 'node:test';
+import {setMotionPref} from '../../src/kit/motion.js';
+
+beforeEach(() => setMotionPref(true));
 
 // Exact 16-colour codes below; the depth is detected once per process, on first use.
 process.env['YENA_COLOR'] = '16';
@@ -208,6 +212,7 @@ const pastGrace = (h: {settle: (ms?: number) => Promise<void>}) => h.settle(GRAC
 
 test('an agent view opens the console beside the chat without taking focus, and the console closes after the grace', async () => {
 	loadPrefs(prefsDir);
+	setMotionPref(true);
 	const probe: Probe = {builds: 0};
 	const {h, seen, bridge} = boot({columns: 100, rows: 30}, [peek('peek', probe)]);
 	await h.settle(80);
@@ -567,5 +572,28 @@ test('an agent styled print reaches the console styled and the capture plain', a
 	assert.equal(result.output, `alpha  done  ${'n'.repeat(200)}\nb  todo  short`);
 	await h.settle(50);
 	assert.ok(h.allOutput().includes(`${ESC}[33mtodo`));
+	h.unmount();
+});
+
+test('with motion on, an agent view opens the console beside the chat and it closes after the grace', async () => {
+	loadPrefs(prefsDir);
+	setMotionPref(false);
+	const probe: Probe = {builds: 0};
+	const {h, seen, bridge} = boot({columns: 100, rows: 30}, [peek('peek', probe)]);
+	await h.settle(80);
+	const run = bridge().run({line: 'peek', caller: 'tester'});
+	await h.settle(300);
+	assert.match(h.lastFrame(), /AGENT-VIEW/);
+	assert.match(h.lastFrame(), /CHAT-VIEW/);
+	assert.equal(seen.chatControl!.host!.isFocused(), true);
+	probe.control!.close();
+	const result = await run;
+	await h.settle(300);
+	assert.equal(result.status, 'ok');
+	assert.match(h.lastFrame(), /Console/);
+	await pastGrace(h);
+	await h.settle(300);
+	assert.doesNotMatch(h.lastFrame(), /Console/);
+	assert.match(h.lastFrame(), /CHAT-VIEW/);
 	h.unmount();
 });

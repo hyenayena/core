@@ -6,6 +6,8 @@ import {promptSegments, syntaxRanges} from '../hints/syntax.js';
 import {windowLine} from '../hints/viewport.js';
 import {graphemes, stringCells} from '../hints/width.js';
 import {activityRow} from '../kit/activity.js';
+import {FRAME_MS} from '../kit/frame-clock.js';
+import {easedSizeSteps} from '../kit/eased-size.js';
 import type {GalleryRenderer} from '../kit/gallery.js';
 import {glyph} from '../kit/glyphs.js';
 import {renderStyled, table} from '../kit/styled.js';
@@ -15,6 +17,8 @@ import {panelTitleRow} from '../panel/title.js';
 import {sliceStyledCells, styledCells, wrapRows} from '../transcript/wrap.js';
 
 const NOW = 1_000_000;
+const DEMO_COLUMNS = 100;
+const DEMO_PANEL = 34;
 const COMMANDS = [
 	{
 		name: 'dev',
@@ -100,5 +104,17 @@ export const consoleRenderer: GalleryRenderer = ({width, rows: termRows, depth, 
 			paintSegments(row.segments, depth),
 		),
 	];
+	const dot = ascii ? '-' : '·';
+	const easing = (title: string, main: number, steps: number[]): string[] => [
+		paintTone(title, 'muted', depth),
+		...steps.map((shown, i) => {
+			const chat = Math.min(main, DEMO_COLUMNS - shown);
+			return `t=${(i + 1) * FRAME_MS}ms  chat ${chat} ${dot} gap ${DEMO_COLUMNS - chat - shown} ${dot} console ${shown} of ${DEMO_PANEL}`;
+		}),
+	];
+	rows.push(
+		...easing('side panel opening, one frame per 50 ms tick', DEMO_COLUMNS - DEMO_PANEL, easedSizeSteps(0, DEMO_PANEL)),
+		...easing('side panel closing', DEMO_COLUMNS, easedSizeSteps(DEMO_PANEL, 0)),
+	);
 	return rows.map(edge);
 };

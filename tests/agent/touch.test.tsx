@@ -8,6 +8,10 @@ import {createInputProxy} from '../../src/mouse/input.js';
 import {createMouseTerminal} from '../../src/mouse/terminal.js';
 import {createFakeStdout, createFakeTty, mountHarness} from '../testkit.js';
 import type {Command, CommandContext} from '../../../../src/api.js';
+import {beforeEach} from 'node:test';
+import {setMotionPref} from '../../src/kit/motion.js';
+
+beforeEach(() => setMotionPref(true));
 
 const ESC = '\x1b';
 const wheelDown = (x: number, y: number) => `${ESC}[<65;${x};${y}M`;
@@ -83,5 +87,31 @@ test('the wheel over the auto-opened console keeps it open', async () => {
 	await send(wheelDown(95, 10));
 	await pastGrace(h);
 	assert.match(h.lastFrame(), /Console/);
+	h.unmount();
+});
+
+test('with motion on, a press over the auto-opened console keeps it open after it settles', async () => {
+	setMotionPref(false);
+	const {h, send, run} = boot();
+	await h.settle(80);
+	await run();
+	await h.settle(300);
+	assert.match(h.lastFrame(), /Console/);
+	await send(click(95, 10));
+	await pastGrace(h);
+	assert.match(h.lastFrame(), /Console/);
+	h.unmount();
+});
+
+test('with motion on, presses over the chat leave the auto-opened console to close after the grace', async () => {
+	setMotionPref(false);
+	const {h, send, run} = boot();
+	await h.settle(80);
+	await run();
+	await h.settle(300);
+	await send(click(5, 10));
+	await pastGrace(h);
+	await h.settle(300);
+	assert.doesNotMatch(h.lastFrame(), /Console/);
 	h.unmount();
 });

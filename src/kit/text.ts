@@ -160,6 +160,7 @@ export {
 export {FRAME_MS, createFrameClock, frameClock, type ClockTimers, type FrameClock, type FrameClockOptions} from './frame-clock.js';
 export {PRESS_FLASH_MS, createPressFlash, pressedRow, type PressFlash, type PressFlashOptions} from './press-flash.js';
 export {TWEEN_MS, ease, createTween, type Tween, type TweenOptions} from './tween.js';
+export {EASED_SIZE_MS, easedSizeSteps, createEasedSize, type EasedSize, type EasedSizeOptions} from './eased-size.js';
 export {ENTERING_STEPS, HIGHLIGHT_STEPS, fadeTone, fadeInkTone, highlightTone, fadeStyled, paintSpanRow} from './entering.js';
 export {MOTION_ENV, motionFromEnv, reducedMotion, motionFixedBy, subscribeMotion, setMotionPref, withReducedMotion} from './motion.js';
 export {

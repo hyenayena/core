@@ -9,6 +9,10 @@ import {createMouseTerminal} from '../../src/mouse/terminal.js';
 import {createFakeStdout, createFakeTty, mountHarness} from '../testkit.js';
 import type {Command, MountControl, ViewHost} from '../../../../src/api.js';
 import type {ViewMouseEvent, ViewMouseHost} from '../../src/mouse/view-mouse.js';
+import {beforeEach} from 'node:test';
+import {setMotionPref} from '../../src/kit/motion.js';
+
+beforeEach(() => setMotionPref(true));
 
 const ESC = '\x1b';
 const CTRL_T = '\x14';

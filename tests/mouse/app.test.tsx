@@ -10,6 +10,10 @@ import {getPrefs, setPrefs} from '../../src/view/prefs.js';
 import {createFakeStdout, createFakeTty, mountHarness} from '../testkit.js';
 import type {Command, MountControl, ViewHost} from '../../../../src/api.js';
 import type {ViewMouseEvent, ViewMouseHost} from '../../src/mouse/view-mouse.js';
+import {beforeEach} from 'node:test';
+import {setMotionPref} from '../../src/kit/motion.js';
+
+beforeEach(() => setMotionPref(true));
 
 const ESC = '\x1b';
 const wheelUp = (x: number, y: number) => `${ESC}[<64;${x};${y}M`;
@@ -383,4 +387,33 @@ test('no view events while the Mouse preference is off', async () => {
 	} finally {
 		setPrefs({mouse: before});
 	}
+});
+
+test('with motion on, a click moves the focus between the chat and the settled panel', async () => {
+	setMotionPref(false);
+	const {h, send} = setup();
+	await h.settle(60);
+	await send(CTRL_T);
+	await h.settle(300);
+	assert.match(h.lastFrame(), /CHAT\[\] idle/);
+	await send(click(10, 10));
+	assert.match(h.lastFrame(), /CHAT\[\] focused/);
+	await send(click(80, 10));
+	assert.match(h.lastFrame(), /CHAT\[\] idle/);
+	await send('ab');
+	assert.match(h.lastFrame(), /❯ ab/);
+	h.unmount();
+});
+
+test('with motion on, a press during the opening only finishes it and is not routed', async () => {
+	setMotionPref(false);
+	const {h, send} = setup();
+	await h.settle(60);
+	h.press(CTRL_T);
+	await h.settle(15);
+	await send(click(10, 10));
+	assert.match(h.lastFrame(), /CHAT\[\] idle/, 'the finishing press did not focus the chat');
+	await send(click(10, 10));
+	assert.match(h.lastFrame(), /CHAT\[\] focused/);
+	h.unmount();
 });

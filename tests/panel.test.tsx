@@ -8,8 +8,13 @@ import {createRegistry} from '../src/commands.js';
 import {createFakeStdout, mountHarness} from './testkit.js';
 import {useViewHost} from '../src/view/use-view-host.js';
 import {stringCells} from '../src/hints/width.js';
+import {stripStyles} from '../src/transcript/wrap.js';
 import type {Command, MountControl, Setting} from '../../../src/api.js';
 import {runSourceOf} from '../src/run-source.js';
+import {beforeEach} from 'node:test';
+import {setMotionPref} from '../src/kit/motion.js';
+
+beforeEach(() => setMotionPref(true));
 
 const LEFT = '\x1b[D';
 const RIGHT = '\x1b[C';
@@ -19,8 +24,13 @@ const ENTER = '\r';
 const ESC = '\x1b';
 const DOWN = '\x1b[B';
 
+const lifecycle = {mounts: 0};
+
 function Chat({control}: {control: MountControl}) {
 	const host = control.host!;
+	useEffect(() => {
+		lifecycle.mounts++;
+	}, []);
 	const [focused, setFocused] = useState(host.isFocused());
 	const [width, setWidth] = useState(host.columns());
 	const [typed, setTyped] = useState('');
@@ -754,5 +764,71 @@ test('a print with render is laid out at the main screen width', async () => {
 	h.press(ENTER);
 	await h.settle(120);
 	assert.equal(longestRun(h.lastFrame(), 'q'), 79);
+	h.unmount();
+});
+
+const panelWidthOf = (frame: string, columns: number): number => {
+	const starts = frame
+		.split('\n')
+		.map(row => row.indexOf('│'))
+		.filter(i => i >= 0);
+	return starts.length === 0 ? 0 : columns - Math.min(...starts);
+};
+
+async function sampleWidths(h: ReturnType<typeof setup>['h'], columns: number, ms: number): Promise<number[]> {
+	const seen: number[] = [];
+	for (let t = 0; t < ms; t += 10) {
+		const frame = h.lastFrame();
+		for (const row of frame.split('\n')) assert.ok(stringCells(stripStyles(row)) <= columns - 1, row);
+		seen.push(panelWidthOf(frame, columns));
+		await h.settle(10);
+	}
+	return seen;
+}
+
+test('the console eases open and closed in at most 4 widths while the chat keeps its final width', async () => {
+	setMotionPref(false);
+	lifecycle.mounts = 0;
+	const {h} = setup();
+	await h.settle(120);
+	assert.equal(lifecycle.mounts, 1);
+	h.press('\x14');
+	await h.settle(15);
+	assert.match(h.lastFrame(), /w60/);
+	const opening = [panelWidthOf(h.lastFrame(), 100), ...(await sampleWidths(h, 100, 400))];
+	assert.equal(opening.at(-1), 40);
+	assert.deepEqual(opening, [...opening].sort((a, b) => a - b));
+	assert.ok(new Set(opening.filter(w => w > 0 && w < 40)).size <= 3, opening.join(','));
+	h.press('\x14');
+	await h.settle(15);
+	assert.match(h.lastFrame(), /w100/);
+	const closing = await sampleWidths(h, 100, 400);
+	assert.equal(closing.at(-1), 0);
+	assert.deepEqual(closing, [...closing].sort((a, b) => b - a));
+	assert.equal(lifecycle.mounts, 1, 'the main view is never remounted');
+	h.unmount();
+});
+
+test('a key finishes the console animation at once', async () => {
+	setMotionPref(false);
+	const {h} = setup();
+	await h.settle(120);
+	h.press('\x14');
+	await h.settle(15);
+	assert.ok(panelWidthOf(h.lastFrame(), 100) < 40);
+	h.press('a');
+	await h.settle(15);
+	assert.equal(panelWidthOf(h.lastFrame(), 100), 40);
+	h.unmount();
+});
+
+test('the narrow swap is instant', async () => {
+	setMotionPref(false);
+	const {h} = setup([], {columns: 50, rows: 30});
+	await h.settle(120);
+	h.press('\x14');
+	await h.settle(15);
+	assert.match(h.lastFrame(), /Console/);
+	assert.doesNotMatch(h.lastFrame(), /CHAT\[/);
 	h.unmount();
 });

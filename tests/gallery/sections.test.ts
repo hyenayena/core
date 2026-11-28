@@ -17,3 +17,14 @@ for (const columns of [50, 100, 160]) {
 		});
 	}
 }
+
+test('the console section shows the side panel easing, one row per tick', async () => {
+	registerBuiltinSections();
+	const loaded = await loadGallery(['console']);
+	const rows = renderGallery(loaded, {width: 99, rows: 24, depth: 'none', ascii: false}, () => {}).map(stripStyles);
+	const at = rows.findIndex(row => row.includes('side panel opening, one frame per 50 ms tick'));
+	assert.ok(at >= 0);
+	assert.match(rows[at + 1]!, /t=50ms\s+chat 66 · gap \d+ · console \d+ of 34/);
+	assert.ok(rows.some(row => row.includes('side panel closing')));
+	assert.ok(rows.slice(at).every(row => row.replace(/[│\s]/g, '') !== '' || row === ''));
+});
