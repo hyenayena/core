@@ -6,6 +6,7 @@ import path from 'node:path';
 import React from 'react';
 import {Text} from 'ink';
 import chalk from 'chalk';
+import {setMotionPref} from '../../src/kit/motion.js';
 import App from '../../src/app.js';
 import {createRegistry} from '../../src/commands.js';
 import {createInputProxy} from '../../src/mouse/input.js';
@@ -109,6 +110,38 @@ test('a key press clears the selection; drags over the chat view select nothing'
 	const view = rowOf('CHAT');
 	await send(press(1, view) + drag(4, view) + release(4, view));
 	assert.equal(h.allOutput().includes(`${ESC}]52;`), false);
+	h.unmount();
+});
+
+test('a copy click flashes the row inverse for a moment', async () => {
+	const {h, send, rowOf, print} = setup();
+	await h.settle(60);
+	print('header row · copy\nbody row one', {actions: [{line: 0, copy: 'the code'}]});
+	await h.settle(40);
+	const header = rowOf('header row');
+	h.press(press(3, header) + release(3, header));
+	await h.settle(20);
+	assert.ok(h.lastFrame().includes(`${INVERSE}header row`), 'flashing right after the click');
+	await h.settle(200);
+	assert.equal(h.lastFrame().includes(`${INVERSE}header row`), false, 'flash is over');
+	h.unmount();
+});
+
+test('with reduced motion a copy click shows the notice without the flash', async () => {
+	const {h, rowOf, print} = setup();
+	await h.settle(60);
+	print('header row · copy\nbody row one', {actions: [{line: 0, copy: 'the code'}]});
+	await h.settle(40);
+	const header = rowOf('header row');
+	setMotionPref(true);
+	try {
+		h.press(press(3, header) + release(3, header));
+		await h.settle(20);
+		assert.equal(h.lastFrame().includes(`${INVERSE}header row`), false);
+		assert.match(h.lastFrame(), /Copied 8 characters/);
+	} finally {
+		setMotionPref(false);
+	}
 	h.unmount();
 });
 

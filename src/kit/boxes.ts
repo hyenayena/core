@@ -24,6 +24,7 @@ export type BoxOptions = {
 	tone?: Tone;
 	highlight?: BoxHighlight;
 	badge?: BoxBadge;
+	pressed?: boolean;
 };
 
 export type FrameOptions = {title?: string; footer?: string; tone?: Tone};
@@ -171,8 +172,10 @@ export function boxRows(options: BoxOptions): SpanRow[] {
 		const source = Array.isArray(options.body) ? options.body : [];
 		body = Array.from({length: bodyHeight}, (_, i) => cleanRow(source[i]));
 	}
+	const top = topBorder(width, title, meta, border);
+	const pressed = options.pressed === true;
 	return [
-		topBorder(width, title, meta, border),
+		pressed ? top.map(s => ({...s, inverse: true})) : top,
 		...body.map(row => [{...border, text: '│ '}, ...exactRow(row, innerWidth), {...border, text: ' │'}]),
 		bottomBorder(width, footer, border),
 	];

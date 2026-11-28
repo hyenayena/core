@@ -50,6 +50,8 @@ import {copyToClipboard} from './view/clipboard.js';
 import {actionAt, cleanActions} from './transcript/actions.js';
 import {runSuspended} from './view/suspend.js';
 import {frameMetrics} from './kit/frame-metrics.js';
+import {createPressFlash} from './kit/press-flash.js';
+import {usePressFlash} from './kit/use-press-flash.js';
 import {DEFAULT_PREFS, getPrefs, setPrefs, subscribePrefs} from './view/prefs.js';
 import {areaAt, inside, toLocal, wheelDelta, type Rect} from './mouse/hit.js';
 import type {MouseInputEvent} from './mouse/sgr.js';
@@ -494,6 +496,8 @@ export default function App({
 	const dragRef = useRef<{anchor: Mark; moved: boolean} | null>(null);
 	const clicksRef = useRef({at: 0, x: -1, y: -1, count: 0});
 	const shownRowsRef = useRef<VisibleRow[]>([]);
+	const [press] = useState(() => createPressFlash());
+	const pressed = usePressFlash(press);
 	const [copyNotice, setCopyNotice] = useState<string | undefined>(undefined);
 	const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	useEffect(
@@ -907,12 +911,16 @@ export default function App({
 		}
 		return false;
 	};
-	const markUnder = (e: MouseInputEvent, rect: Rect): Mark | undefined => {
+	const rowUnder = (e: MouseInputEvent, rect: Rect): VisibleRow | undefined => {
 		const shown = shownRowsRef.current;
 		if (shown.length === 0 || rect.height <= 0) return undefined;
 		const y = Math.max(0, Math.min(rect.height - 1, e.y - rect.y));
 		const index = Math.max(0, Math.min(shown.length - 1, shown.length - (rect.height - y)));
-		const row = shown[index]!;
+		return shown[index]!;
+	};
+	const markUnder = (e: MouseInputEvent, rect: Rect): Mark | undefined => {
+		const row = rowUnder(e, rect);
+		if (!row) return undefined;
 		const line = linesRef.current.find(x => x.id === row.id);
 		if (!line) return undefined;
 		const x = Math.max(0, Math.min(rect.width, e.x - rect.x));
@@ -966,6 +974,8 @@ export default function App({
 			const action = line && actionAt(renderedLine(line, widthRef.current), layoutOf(line, widthRef.current), mark.offset);
 			if (action) {
 				clearSelection();
+				const under = rowUnder(e, abs);
+				if (under) press.flash(under.key);
 				showCopyNotice(copyToClipboard(stdout, action.copy) ? `Copied ${action.copy.length} character${action.copy.length === 1 ? '' : 's'}` : 'Too long to copy');
 				return true;
 			}
@@ -1136,7 +1146,7 @@ export default function App({
 				return line ? rowCells(row, selection, layoutOf(line, width)) : undefined;
 			}
 		: undefined;
-	const transcript = <Transcript rows={view.rows} newer={view.newer} boxRef={transcriptBoxRef} marks={marks} notice={copyNotice} columns={width} />;
+	const transcript = <Transcript pressed={pressed} rows={view.rows} newer={view.newer} boxRef={transcriptBoxRef} marks={marks} notice={copyNotice} columns={width} />;
 
 	return (
 		<Box flexDirection="column" width={columns} height={rows}>

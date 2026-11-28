@@ -2,6 +2,7 @@ export {useTerminalSize, type TerminalSize} from './terminal-size.js';
 export {useViewHost, type ViewLayout} from '../view/use-view-host.js';
 export {Spinner, useSpinner, useSpinnerTick} from './Spinner.js';
 export {useFrame, useFrameDeadline, useReducedMotion} from './use-frame.js';
+export {usePressFlash} from './use-press-flash.js';
 export {ListPicker, type ListPickerProps} from './ListPicker.js';
 export {StatusBar} from './StatusBar.js';
 export {Frame} from './Frame.js';

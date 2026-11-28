@@ -158,6 +158,7 @@ export {
 	type WallTime,
 } from './time.js';
 export {FRAME_MS, createFrameClock, frameClock, type ClockTimers, type FrameClock, type FrameClockOptions} from './frame-clock.js';
+export {PRESS_FLASH_MS, createPressFlash, pressedRow, type PressFlash, type PressFlashOptions} from './press-flash.js';
 export {MOTION_ENV, motionFromEnv, reducedMotion, motionFixedBy, subscribeMotion, setMotionPref, withReducedMotion} from './motion.js';
 export {
 	STREAM_PACE,

@@ -52,6 +52,10 @@ test('SGR forms per depth', () => {
 	assert.equal(toneSgr('text', 'truecolor'), '');
 });
 
+test('press is inverse at every depth', () => {
+	for (const depth of ['truecolor', '256', '16', 'none'] as const) assert.equal(toneSgr('press', depth), `${ESC}[7m`, depth);
+});
+
 test('none emits no colour parameters', () => {
 	for (const tone of THEME_TONES) assert.doesNotMatch(toneSgr(tone, 'none'), /3[0-9];|38|48|9[0-7]|4[0-7]|10[0-7]/, tone);
 });

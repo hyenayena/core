@@ -10,7 +10,14 @@ export const scrollHint = (newer: number, keys = 'PgDn or Shift+↓') =>
 
 export type RowMarks = (row: VisibleRow) => [number, number] | undefined;
 
-function Row({row, cells}: {row: VisibleRow; cells: [number, number] | undefined}) {
+function Row({row, cells, pressed}: {row: VisibleRow; cells: [number, number] | undefined; pressed: boolean}) {
+	if (!cells && pressed) {
+		return (
+			<Text {...inkTone('press')} wrap="truncate-end">
+				{stripStyles(row.text) || ' '}
+			</Text>
+		);
+	}
 	if (!cells) {
 		return (
 			<Text {...(row.tone ? inkTone(row.tone) : {})} wrap="truncate-end">
@@ -35,6 +42,7 @@ export default function Transcript({
 	marks,
 	notice,
 	columns,
+	pressed,
 }: {
 	rows: VisibleRow[];
 	newer: number;
@@ -42,13 +50,14 @@ export default function Transcript({
 	marks?: RowMarks | undefined;
 	notice?: string | undefined;
 	columns?: number | undefined;
+	pressed?: string | undefined;
 }) {
 	return (
 		<>
 			<Box ref={boxRef} flexDirection="column" flexGrow={1} flexShrink={1} justifyContent="flex-end" overflow="hidden">
 				{rows.map(row => (
 					<Box key={row.key} flexShrink={0}>
-						<Row row={row} cells={marks?.(row)} />
+						<Row row={row} cells={marks?.(row)} pressed={row.key === pressed} />
 					</Box>
 				))}
 				{notice !== undefined && (

@@ -119,6 +119,31 @@ test('each command gets a header, its output and a rule; a failure gets a cross'
 	h.unmount();
 });
 
+test('a running command shows its header at once and the prompt is free', async () => {
+	let finish: () => void = () => {};
+	const slow: Command = {
+		name: 'slow',
+		description: 'waits',
+		run: () => new Promise<void>(resolve => (finish = resolve)),
+	};
+	chalk.level = 1;
+	const {h, send} = setup([slow]);
+	await h.settle(60);
+	await send(CTRL_T);
+	await send('slow');
+	h.press('\r');
+	await h.settle(20);
+	const frame = h.lastFrame();
+	assert.match(plain(frame), /❯ slow/);
+	assert.match(frame, /\[(38;2;255;215;0|38;5;220|93)m❯/, 'the pending mark is in the running tone');
+	assert.doesNotMatch(plain(frame), /> slow/, 'the prompt is empty');
+	finish();
+	await h.settle(120);
+	assert.match(plain(h.lastFrame()), /❯ slow/);
+	chalk.level = 0;
+	h.unmount();
+});
+
 test('older commands with output fold to their header; Ctrl+O opens them all and again closes them', async () => {
 	const {h, send, run} = setup([], {size: {columns: 140, rows: 30}});
 	await h.settle(60);

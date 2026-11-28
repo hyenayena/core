@@ -146,3 +146,14 @@ test('joinBlocks puts blocks side by side and pads the shorter ones', () => {
 	assert.equal(plain(joined[3]!).slice(10), ' '.repeat(12));
 	assert.equal(plain(joined[0]!), plain(a[0]!) + plain(b[0]!));
 });
+
+test('pressed inverts only the top border row and keeps the widths', () => {
+	const options = {width: 30, height: 4, title: [{text: 'agent'}], meta: 'meta', footer: 'foot', body: [[{text: 'one'}]]};
+	const rest = boxRows(options);
+	const rows = boxRows({...options, pressed: true});
+	assertShape(rows, 30, 4);
+	assert.ok(rows[0]!.every(s => s.inverse === true));
+	assert.equal(plain(rows[0]!), plain(rest[0]!));
+	assert.deepEqual(rows.slice(1), rest.slice(1));
+	assert.deepEqual(boxRows({...options, pressed: false}), rest);
+});
