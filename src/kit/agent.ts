@@ -27,13 +27,14 @@ export const COMMAND_TOOLS: {list_commands: CommandToolSpec; run_command: Comman
 	run_command: {
 		name: 'run_command',
 		description:
-			`Run yena console command lines and return their output. One line in "command", or up to ${BATCH_MAX_LINES} in "commands", run in order (stopOnError, default true, skips the rest after a failed line). Each line that needs approval asks the user. Long output is shortened to its start and end; read the rest with read_output. ${QUOTE_HINT}`,
+			`Run yena console command lines and return their output. One line in "command", or up to ${BATCH_MAX_LINES} in "commands", run in order (stopOnError, default true, skips the rest after a failed line). Give "description", a few words on what the call does in plain words (e.g. "List the projects"); the user sees it in the chat. Each line that needs approval asks the user. Long output is shortened to its start and end; read the rest with read_output. ${QUOTE_HINT}`,
 		inputSchema: {
 			type: 'object',
 			properties: {
 				command: {type: 'string', maxLength: 4096, description: 'The full command line, command name first'},
 				commands: {type: 'array', items: {type: 'string', maxLength: 4096}, minItems: 1, maxItems: BATCH_MAX_LINES},
 				stopOnError: {type: 'boolean'},
+				description: {type: 'string', maxLength: 200, description: 'What the call does, in a few plain words, shown to the user'},
 			},
 			required: [],
 			additionalProperties: false,
