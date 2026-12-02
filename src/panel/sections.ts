@@ -29,6 +29,7 @@ const ECHO_MAX = 4096;
 const CALLER_MAX = 40;
 const NOTE_MAX = 400;
 const INDENT = 2;
+const SHOW_ELAPSED_MS = 2000;
 
 export function beginSection(sections: readonly PanelSection[], start: {id: number; echo: string; caller?: string}, now: number): PanelSection[] {
 	const section: PanelSection = {
@@ -139,13 +140,13 @@ export function sectionRows(sections: readonly PanelSection[], rowsOf: RowsOf, o
 		const folded = foldedAt(sections, index, expandAll);
 		const body = entryRows(section);
 		const elapsed = section.ms ?? Math.max(0, now - section.startedAt);
-		const right = [section.caller, folded && body.length > 0 ? `+${body.length}` : undefined, elapsed >= 1000 ? formatElapsed(elapsed) : undefined]
+		const right = [section.caller, folded && body.length > 0 ? `+${body.length}` : undefined, elapsed >= SHOW_ELAPSED_MS ? formatElapsed(elapsed) : undefined]
 			.filter((p): p is string => p !== undefined)
 			.join(' · ');
 		const mark =
 			section.status === 'failed'
 				? paint(glyph('cross', {ascii}), 'error', depth)
-				: paint(glyph(section.caller === undefined ? 'prompt' : 'toolAgent', {ascii}), section.status === 'running' ? 'running' : 'accent', depth);
+				: paint(glyph('prompt', {ascii}), section.status === 'running' ? 'running' : 'accent', depth);
 		out.push({
 			key: `${section.id}:head`,
 			text: fit(statusRow({mark, title: section.echo ?? '', right, width, depth}), width),
@@ -162,7 +163,7 @@ export function sectionRows(sections: readonly PanelSection[], rowsOf: RowsOf, o
 			});
 		}
 		if (body.length > 0 || section.note !== undefined) {
-			out.push({key: `${section.id}:rule`, text: paint(glyph('hRule', {ascii}).repeat(width), 'frame', depth), sectionId: section.id});
+			out.push({key: `${section.id}:gap`, text: '', sectionId: section.id});
 		}
 	});
 	return out;

@@ -6,19 +6,15 @@ import {toneSgr} from '../../src/kit/theme.js';
 
 const plain = (o: Parameters<typeof panelTitleRow>[0]) => stripStyles(panelTitleRow({depth: 'none', ...o}));
 
-test('the title and its key hints', () => {
-	assert.equal(plain({focused: true, split: true, width: 80}), 'Console · Tab close · ⇧← chat');
-	assert.equal(plain({focused: true, split: false, width: 80}), 'Console · Tab close');
-	assert.equal(plain({focused: true, split: true, folds: 'unfold', width: 80}), 'Console · Tab close · ⇧← chat · ^O unfold');
-	assert.match(plain({focused: true, split: false, folds: 'fold', width: 80}), /\^O fold$/);
-	assert.match(plain({focused: true, split: true, width: 80, ascii: true}), /Shift\+Left chat/);
+test('the title is only the word Console, without key hints', () => {
+	assert.equal(plain({focused: true, split: true, width: 80}), 'Console');
+	assert.equal(plain({focused: false, split: false, folds: 'unfold', width: 80}), 'Console');
 });
 
-test('narrow widths drop the hints from the right and keep the title', () => {
+test('narrow widths cut the title', () => {
 	const o = {focused: true, split: true, folds: 'unfold' as const};
-	assert.equal(plain({...o, width: 30}), 'Console · Tab close · ⇧← chat');
-	assert.equal(plain({...o, width: 20}), 'Console · Tab close');
 	assert.equal(plain({...o, width: 9}), 'Console');
+	assert.equal(plain({...o, width: 4}), 'Cons');
 	for (let width = 1; width < 60; width++) assert.ok(styledCells(panelTitleRow({...o, width, depth: 'truecolor'})) <= width, String(width));
 });
 

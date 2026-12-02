@@ -19,7 +19,7 @@ const run = (o: Partial<Parameters<typeof checklistRows>[0]> = {}): string[] => 
 
 test('summary: header, active item with spinner, next open item', () => {
 	withColorDepth('none', () => {
-		assert.deepEqual(run({spinner: '⠹'}), ['☰ Plan 1/4 ▰▱▱▱', '  ⠹ Write tests', '  ○ Update the docs']);
+		assert.deepEqual(run({spinner: '⠹'}), ['Plan 1/4', '  ⠹ Write tests', '  ○ Update the docs']);
 	});
 });
 test('summary idle uses the marker instead of the spinner', () => {
@@ -30,15 +30,15 @@ test('summary idle uses the marker instead of the spinner', () => {
 test('summary without an active item shows the next open one only', () => {
 	withColorDepth('none', () => {
 		const rows = run({items: [{text: 'a', state: 'done'}, {text: 'b', state: 'open'}, {text: 'c', state: 'open'}]});
-		assert.deepEqual(rows, ['☰ Plan 1/3 ▰▱▱', '  ○ b']);
+		assert.deepEqual(rows, ['Plan 1/3', '  ○ b']);
 	});
 });
-test('all done: header only, ok meter, done label on the right', () => {
+test('all done: header only, done label on the right', () => {
 	withColorDepth('none', () => {
 		const rows = run({items: [{text: 'a', state: 'done'}, {text: 'b', state: 'done'}], doneLabel: 'done', width: 30});
 		assert.equal(rows.length, 1);
 		assert.equal(rows[0]!.length, 30);
-		assert.ok(rows[0]!.startsWith('☰ Plan 2/2 ▰▰'));
+		assert.ok(rows[0]!.startsWith('Plan 2/2'));
 		assert.ok(rows[0]!.endsWith('✓ done'));
 	});
 	withColorDepth('16', () => {
@@ -46,37 +46,26 @@ test('all done: header only, ok meter, done label on the right', () => {
 		assert.ok(rows[0]!.includes(ESC));
 	});
 });
-test('meter overrides the fill and holds the ok tone until it is full', () => {
-	withColorDepth('none', () => {
-		const items: ChecklistItem[] = [{text: 'a', state: 'done'}, {text: 'b', state: 'done'}];
-		assert.ok(run({items, meter: 0.5})[0]!.includes('▰▱'));
-	});
-	withColorDepth('16', () => {
-		const items: ChecklistItem[] = [{text: 'a', state: 'done'}];
-		assert.notEqual(raw({items, meter: 0.8})[0], raw({items})[0]);
-		assert.equal(raw({items, meter: 1})[0], raw({items})[0]);
-	});
-});
 test('flash goes right of the header and is cut to fit', () => {
 	withColorDepth('none', () => {
-		const rows = run({flash: 'Write all the tests', width: 36});
-		assert.ok(styledCells(rows[0]!) <= 36);
+		const rows = run({flash: 'Write all the tests', width: 20});
+		assert.ok(styledCells(rows[0]!) <= 20);
 		assert.ok(rows[0]!.includes('✓ Write'));
 		assert.ok(rows[0]!.endsWith('…'));
 	});
 });
 test('line mode is one row and shortens from the end', () => {
 	withColorDepth('none', () => {
-		assert.deepEqual(run({mode: 'line', spinner: '⠹', width: 100}), ['☰ Plan 1/4 ▰▱▱▱ · ⠹ Write tests · next: Update the docs']);
+		assert.deepEqual(run({mode: 'line', spinner: '⠹', width: 100}), ['Plan 1/4 · ⠹ Write tests · next: Update the docs']);
 		const narrow = run({mode: 'line', width: 30});
 		assert.equal(narrow.length, 1);
 		assert.ok(styledCells(narrow[0]!) <= 30);
-		assert.ok(narrow[0]!.startsWith('☰ Plan 1/4'));
+		assert.ok(narrow[0]!.startsWith('Plan 1/4'));
 	});
 });
 test('full mode lists every item when it fits', () => {
 	withColorDepth('none', () => {
-		assert.deepEqual(run({mode: 'full'}), ['☰ Plan 1/4 ▰▱▱▱', '  ✓ Read the code', '  › Write tests', '  ○ Update the docs', '  ○ Ship']);
+		assert.deepEqual(run({mode: 'full'}), ['Plan 1/4', '  ✓ Read the code', '  › Write tests', '  ○ Update the docs', '  ○ Ship']);
 	});
 });
 test('full mode windows around the active item with +N more', () => {
@@ -90,7 +79,7 @@ test('full mode windows around the active item with +N more', () => {
 });
 test('ascii glyphs', () => {
 	withColorDepth('none', () => {
-		assert.deepEqual(run({ascii: true, mode: 'full'}).slice(0, 2), ['# Plan 1/4 #---', '  v Read the code']);
+		assert.deepEqual(run({ascii: true, mode: 'full'}).slice(0, 2), ['Plan 1/4', '  v Read the code']);
 		assert.equal(run({ascii: true, mode: 'full'})[3], '  o Update the docs');
 	});
 });
@@ -126,7 +115,7 @@ test('hostile text is scrubbed', () => {
 	});
 });
 test('empty list gives the header only', () => {
-	withColorDepth('none', () => assert.deepEqual(run({items: [], mode: 'full'}), ['☰ Plan 0/0']));
+	withColorDepth('none', () => assert.deepEqual(run({items: [], mode: 'full'}), ['Plan 0/0']));
 });
 
 test('full mode never returns more rows than maxRows', () => {

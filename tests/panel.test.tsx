@@ -433,7 +433,7 @@ test('§ and Ctrl+T toggle the console; Esc, t and \\ do not', async () => {
 		assert.doesNotMatch(h.lastFrame(), /Console/);
 	}
 	await type('\x14');
-	assert.match(h.lastFrame(), /Console.*Tab close/);
+	assert.match(h.lastFrame(), /Console/);
 	await type('\x14');
 	assert.doesNotMatch(h.lastFrame(), /Console/);
 	h.unmount();
@@ -443,7 +443,7 @@ test('§ (sent for ⌘+§ and Ctrl+§) toggles the console and is never typed', 
 	const {h, type} = setup();
 	await h.settle(60);
 	await type('§');
-	assert.match(h.lastFrame(), /Console.*Tab close/);
+	assert.match(h.lastFrame(), /Console/);
 	assert.doesNotMatch(h.lastFrame(), /❯ .*§/);
 	await type('§');
 	assert.doesNotMatch(h.lastFrame(), /Console/);
@@ -511,10 +511,12 @@ test('titleBarText keeps the detail on the right and shortens the title first', 
 	assert.match(b.right, /opus · idle/);
 });
 
-test('the title bar is olive by default, follows the Appearance colour, and is inverse without colours', async () => {
+test('the title bar is plain by default, follows the Appearance colour, and is inverse without colours', async () => {
 	const {titleBarStyle} = await import('../src/components/TitleBar.js');
 	const {withColorDepth, inkTone} = await import('../src/kit/theme.js');
 	withColorDepth('truecolor', () => {
+		assert.deepEqual(titleBarStyle(), {});
+		assert.deepEqual(titleBarStyle('plain'), {});
 		assert.deepEqual(titleBarStyle('olive'), {backgroundColor: '#808000', color: '#000000'});
 		assert.deepEqual(titleBarStyle('blue'), {backgroundColor: '#1f4e8c', color: '#ffffff'});
 		assert.deepEqual(titleBarStyle('inverse'), {inverse: true});
@@ -536,7 +538,7 @@ test('appearance prefs load, save and notify; broken files give the defaults', a
 	const off = subscribePrefs(() => calls++);
 	setPrefs({titleBar: 'teal', colors: false});
 	assert.equal(calls, 1);
-	assert.deepEqual(JSON.parse(readFileSync(join(dir, 'appearance.json'), 'utf8')), {titleBar: 'teal', colors: false, mouse: true, agentCommands: 'policy', motion: 'full', panelShare: 0.4});
+	assert.deepEqual(JSON.parse(readFileSync(join(dir, 'appearance.json'), 'utf8')), {titleBar: 'teal', colors: false, mouse: true, agentCommands: 'policy', motion: 'reduced', panelShare: 0.4});
 	assert.equal(colorEnabled({}), false);
 	writeFileSync(join(dir, 'appearance.json'), '{"titleBar":"pink","colors":"x"}');
 	assert.deepEqual(loadPrefs(dir), DEFAULT_PREFS);
@@ -593,7 +595,7 @@ test('Tab on an empty console line closes the console, Tab with hints completes;
 	const {h, type} = setup();
 	await h.settle(60);
 	await type('\x14');
-	assert.match(h.lastFrame(), /Console.*Tab close/);
+	assert.match(h.lastFrame(), /Console/);
 	assert.match(h.lastFrame(), /CHAT\[\] idle/);
 	h.press('\x1b[1;2D');
 	await h.settle(60);

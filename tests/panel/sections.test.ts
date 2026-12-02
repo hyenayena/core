@@ -51,7 +51,7 @@ test('output goes to its section while running; late output goes to one trailing
 	s = appendEntries(s, 1, [entry('late-2')], 4);
 	assert.deepEqual(s.map(x => x.kind), ['command', 'loose']);
 	assert.deepEqual(s[1]!.entries.map(e => e.text), ['late-1', 'late-2']);
-	assert.deepEqual(plain(s), ['❯ a', '  x', '─'.repeat(40), '  late-1', '  late-2']);
+	assert.deepEqual(plain(s), ['❯ a', '  x', '', '  late-1', '  late-2']);
 });
 
 test('output without a section goes to a loose section; a new command starts a new one after it', () => {
@@ -113,13 +113,13 @@ test('expandAll opens everything; toggleFold flips one section on its effective 
 	assert.equal(plain(toggleFold(s, 1, true), 40, {expandAll: true}).some(r => r.includes('out-one')), false);
 });
 
-test('marks: prompt for the user and the agent glyph for a caller while running and when ok, a cross when failed; the failed note is an error row', () => {
+test('marks: the prompt for every caller (an assistant is named on the right), a cross when failed; the failed note is an error row', () => {
 	assert.match(plain(beginSection([], {id: 2, echo: 'mine'}, 0))[0]!, /^❯ mine/);
-	assert.match(sectionRows(beginSection([], {id: 3, echo: 'its', caller: 'bot'}, 0), rowsOf, {width: 30, depth: 'none', ascii: true})[0]!.text, /^& its/);
+	assert.match(sectionRows(beginSection([], {id: 3, echo: 'its', caller: 'bot'}, 0), rowsOf, {width: 30, depth: 'none', ascii: true})[0]!.text, /^> its/);
 	let s = beginSection([], {id: 1, echo: 'run', caller: 'bot'}, 0);
-	assert.match(plain(s)[0]!, /^✦ run\s+bot$/);
+	assert.match(plain(s)[0]!, /^❯ run\s+bot$/);
 	s = endSection(s, 1, 'ok', 50);
-	assert.match(plain(s)[0]!, /^✦ run\s+bot$/);
+	assert.match(plain(s)[0]!, /^❯ run\s+bot$/);
 	s = beginSection([], {id: 1, echo: 'run', caller: 'bot'}, 0);
 	s = endSection(s, 1, 'failed', 100, 'run: error (boom)');
 	s = appendEntries(s, 1, [entry('x')], 100);

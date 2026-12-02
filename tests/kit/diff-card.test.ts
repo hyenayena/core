@@ -57,13 +57,13 @@ test('auto layout is unified below 159 and split from 159', () => {
 	assert.ok(render(edit, 200, 'none', {layout: 'unified'}).map(stripStyles).every(r => r.split('│').length <= 2));
 });
 
-test('header: lead, glyph, path with muted dir and bold name, counts, new-file badge', () => {
+test('header: lead, path with muted dir and bold name, counts, new-file badge', () => {
 	const head = render(edit, 80, 'none', {lead: '● Edit'})[0]!;
-	assert.equal(stripStyles(head), '● Edit  ◇ src/app/total.ts  +2 −1');
+	assert.equal(stripStyles(head), '● Edit src/app/total.ts  +2 −1');
 	const created = render({...edit, created: true, rows: [{kind: 'add', text: 'x', newNo: 1}]}, 80, 'none')[0]!;
 	assert.match(stripStyles(created), /new file$/);
 	assert.equal(render(edit, 80, 'none', {header: false}).length, render(edit, 80, 'none').length - 1);
-	assert.match(stripStyles(render(edit, 80, 'none', {ascii: true})[0]!), /^\* src\/app\/total\.ts {2}\+2 -1$/);
+	assert.match(stripStyles(render(edit, 80, 'none', {ascii: true})[0]!), /^src\/app\/total\.ts {2}\+2 -1$/);
 });
 
 test('a long path keeps the file name and cuts the directory from the left', () => {

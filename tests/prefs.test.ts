@@ -142,14 +142,14 @@ test('a hostile timeZone never reaches the stored preferences', () => {
 	}
 });
 
-test('motion defaults to full and an invalid value falls back', () => {
+test('motion defaults to reduced and an invalid value falls back', () => {
 	const dir = tempDir();
-	assert.equal(loadPrefs(dir).motion, 'full');
+	assert.equal(loadPrefs(dir).motion, 'reduced');
 	for (const raw of ['"off"', '1', 'null']) {
 		writeFileSync(join(dir, 'appearance.json'), `{"motion":${raw}}`);
-		assert.equal(loadPrefs(dir).motion, 'full', raw);
+		assert.equal(loadPrefs(dir).motion, 'reduced', raw);
 	}
-	writeFileSync(join(dir, 'appearance.json'), '{"motion":"reduced"}');
-	assert.equal(loadPrefs(dir).motion, 'reduced');
+	writeFileSync(join(dir, 'appearance.json'), '{"motion":"full"}');
+	assert.equal(loadPrefs(dir).motion, 'full');
 	loadPrefs(tempDir());
 });
