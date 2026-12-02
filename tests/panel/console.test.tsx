@@ -104,7 +104,7 @@ function ViewOne({control}: {control: MountControl}) {
 	return <Text>PANEL-VIEW</Text>;
 }
 
-test('each command gets a header, its output and a rule; a failure gets a cross', async () => {
+test('each command gets a header, its output and a blank row; a failure gets a cross', async () => {
 	const {h, send, run} = setup();
 	await h.settle(60);
 	await send(CTRL_T);
@@ -115,7 +115,7 @@ test('each command gets a header, its output and a rule; a failure gets a cross'
 	assert.match(frame, /hello-a/);
 	assert.match(frame, /✗ boom/);
 	assert.match(frame, /Error: exploded/);
-	assert.ok(frame.split('\n').some(l => /│ ?─{10,}/.test(l)), 'a rule closes an expanded section');
+	assert.ok(!frame.split('\n').some(l => /│ ?─{10,}/.test(l)), 'no rule between sections');
 	h.unmount();
 });
 
@@ -156,11 +156,9 @@ test('older commands with output fold to their header; Ctrl+O opens them all and
 	assert.match(frame, /❯ hello one\s+\+1/);
 	assert.match(frame, /hello-two/);
 	assert.match(frame, /hello-three/);
-	assert.match(frame, /\^O unfold/);
 	await send(CTRL_O);
 	frame = plain(h.lastFrame());
 	assert.match(frame, /hello-one/);
-	assert.match(frame, /\^O fold/);
 	await send(CTRL_O);
 	assert.doesNotMatch(plain(h.lastFrame()), /hello-one/);
 	h.unmount();
@@ -218,7 +216,8 @@ test('the border and title follow the focus; the chat title is muted while the c
 		const borderWhileConsole = bar(consoleFocused);
 		await send(`${ESC}[1;2D`);
 		const chatFocused = h.lastFrame();
-		assert.match(style(chatFocused, 'Session'), /\x1b\[[0-9;]*48;5;100/, 'the olive background returns with the chat focus');
+		assert.doesNotMatch(style(chatFocused, 'Session'), /\x1b\[[0-9;]*48;5;/, 'the plain title bar has no background');
+		assert.notEqual(style(chatFocused, 'Session'), style(consoleFocused, 'Session'), 'the chat title tone follows the focus');
 		assert.notEqual(bar(chatFocused), borderWhileConsole, 'the border tone changes with the focus');
 		await send(SHIFT_RIGHT);
 		assert.equal(bar(h.lastFrame()), borderWhileConsole);

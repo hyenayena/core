@@ -4,13 +4,13 @@ import {setColorsEnabled} from '../kit/theme.js';
 import {setMotionPref} from '../kit/motion.js';
 import {canonicalTimeZone, setTimeZone} from '../kit/time.js';
 
-export const TITLE_BAR_COLORS = ['olive', 'blue', 'teal', 'gray', 'inverse'] as const;
+export const TITLE_BAR_COLORS = ['plain', 'olive', 'blue', 'teal', 'gray', 'inverse'] as const;
 export type TitleBarColor = (typeof TITLE_BAR_COLORS)[number];
 export const AGENT_MODES = ['policy', 'ask', 'off'] as const;
 export type AgentMode = (typeof AGENT_MODES)[number];
 export type CorePrefs = {titleBar: TitleBarColor; colors: boolean; mouse: boolean; agentCommands: AgentMode; motion: 'full' | 'reduced'; panelShare: number; timeZone?: string};
 
-export const DEFAULT_PREFS: CorePrefs = {titleBar: 'olive', colors: true, mouse: true, agentCommands: 'policy', motion: 'full', panelShare: 0.4};
+export const DEFAULT_PREFS: CorePrefs = {titleBar: 'plain', colors: true, mouse: true, agentCommands: 'policy', motion: 'reduced', panelShare: 0.4};
 
 const validShare = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0.1 && v <= 0.9;
 

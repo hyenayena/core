@@ -14,6 +14,7 @@ export function titleBarText(title: string, detail: string, columns: number): {l
 
 export function titleBarStyle(color: TitleBarColor = getPrefs().titleBar, focused = true): Readonly<InkToneProps> {
 	if (!focused) return inkTone('frame');
+	if (color === 'plain') return {};
 	return color === 'inverse' ? {inverse: true} : inkTone(`titleBar.${color}`);
 }
 

@@ -456,11 +456,10 @@ export function renderDiffCard(card: PreparedDiffCard, options: RenderOptions): 
 
 function headerRow(card: PreparedDiffCard, c: Ctx, lead: string | undefined, right: string | undefined): string {
 	const {width, depth, ascii} = c;
-	const g = glyph(fileKindGlyph(card.path), {ascii});
 	const stats = `+${card.added} ${glyph('minus', {ascii})}${card.removed}`;
 	const badge = card.created ? 'new file' : '';
-	const leadPart = lead === undefined || lead === '' ? '' : `${lead}  `;
-	const fixed = styledCells(leadPart) + 2;
+	const leadPart = lead === undefined || lead === '' ? '' : `${lead} `;
+	const fixed = styledCells(leadPart);
 	const slash = card.path.lastIndexOf('/');
 	const dir = slash >= 0 ? card.path.slice(0, slash + 1) : '';
 	const name = card.path.slice(slash + 1);
@@ -491,7 +490,7 @@ function headerRow(card: PreparedDiffCard, c: Ctx, lead: string | undefined, rig
 		const p = toneParams(t, depth);
 		return p === '' ? text : `${ESC}[${p}m${text}${SGR_RESET}`;
 	};
-	let row = `${leadPart}${tone(g, 'muted')} ${shownDir === '' ? '' : tone(shownDir, 'muted')}${SGR_ATTR.bold}${shownName}${SGR_ATTR.boldOff}`;
+	let row = `${leadPart}${shownDir === '' ? '' : tone(shownDir, 'muted')}${SGR_ATTR.bold}${shownName}${SGR_ATTR.boldOff}`;
 	if (showStats) row += `  ${tone(`+${card.added}`, 'added')} ${tone(`${glyph('minus', {ascii})}${card.removed}`, 'removed')}`;
 	if (showBadge) row += `  ${tone(badge, 'accent')}`;
 	const rightText = right === undefined ? '' : sanitizeText(right, 40);

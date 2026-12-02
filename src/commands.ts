@@ -14,7 +14,7 @@ import {noopLog} from './noop-log.js';
 import {createUiCommand} from './gallery/command.js';
 import {createTransferCommands, type TransferDeps} from './transfer/commands.js';
 
-const LABEL: Record<TitleBarColor, string> = {olive: 'Olive', blue: 'Blue', teal: 'Teal', gray: 'Gray', inverse: 'Inverse'};
+const LABEL: Record<TitleBarColor, string> = {plain: 'Plain', olive: 'Olive', blue: 'Blue', teal: 'Teal', gray: 'Gray', inverse: 'Inverse'};
 
 const AGENT_LABEL: Record<AgentMode, string> = {policy: 'By policy', ask: 'Always ask', off: 'Off'};
 

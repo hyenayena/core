@@ -2,7 +2,7 @@ import {stringCells, truncateCells} from '../hints/width.js';
 import {sanitizeText} from '../hints/sanitize.js';
 import {sliceStyledCells, styledCells} from '../transcript/wrap.js';
 import {glyph} from './glyphs.js';
-import {meterBar, segmentBar} from './segment-bar.js';
+import {segmentBar} from './segment-bar.js';
 import {windowStart} from './window.js';
 import {SGR_ATTR, SGR_RESET, colorDepth, toneSgr, type ColorDepth, type ThemeTone} from './theme.js';
 
@@ -17,14 +17,11 @@ export type ChecklistOptions = {
 	spinner?: string;
 	flash?: string;
 	doneLabel?: string;
-	meter?: number;
 	depth?: ColorDepth;
 	ascii?: boolean;
 };
 
 const TEXT_MAX = 200;
-const METER_MAX = 10;
-const LINE_METER_CELLS = 3;
 const INDENT = '  ';
 
 function paint(text: string, tone: ThemeTone, depth: ColorDepth): string {
@@ -55,12 +52,7 @@ export function checklistRows(o: ChecklistOptions): string[] {
 	const allDone = total > 0 && done === total;
 	const title = oneLine(o.title);
 	const count = `${done}/${total}`;
-	const shownMeter = o.meter ?? (total === 0 ? 0 : done / total);
-	const meterTone: ThemeTone = allDone && shownMeter >= 1 ? 'ok' : 'accent';
-	const meter = (cells: number): string => meterBar(shownMeter, cells, {tone: meterTone, depth, ascii});
-	const icon = paint(glyph('toolTask', {ascii}), 'muted', depth);
-	const head = (cells: number): string =>
-		[icon, bold(title, depth), paint(count, 'muted', depth), ...(cells > 0 ? [meter(cells)] : [])].join(' ');
+	const head = (): string => `${bold(title, depth)} ${paint(count, 'muted', depth)}`;
 	const flashText = o.flash !== undefined && o.flash !== '' ? oneLine(o.flash) : allDone && o.doneLabel !== undefined ? oneLine(o.doneLabel) : '';
 	const flashed = (max: number): string => {
 		if (flashText === '' || max < 3) return '';
@@ -96,7 +88,7 @@ export function checklistRows(o: ChecklistOptions): string[] {
 			return forms;
 		};
 		const segments = [
-			{forms: [head(Math.min(total, METER_MAX)), head(Math.min(total, LINE_METER_CELLS)), head(0)], keep: true},
+			{forms: [head()], keep: true},
 		];
 		if (!allDone && activeIndex >= 0) {
 			const mark = spinner !== undefined ? paint(spinner, 'running', depth) : paint(glyph('marker', {ascii}), 'running', depth);
@@ -111,13 +103,8 @@ export function checklistRows(o: ChecklistOptions): string[] {
 	}
 
 	const headRow = (): string => {
-		const cells = Math.min(total, METER_MAX);
-		let left = head(cells);
-		let leftCells = styledCells(left);
-		if (leftCells > width) {
-			left = head(0);
-			leftCells = styledCells(left);
-		}
+		const left = head();
+		const leftCells = styledCells(left);
 		if (leftCells >= width) return clip(left, width, ascii);
 		const right = flashed(width - leftCells - 1);
 		if (right === '') return left;
