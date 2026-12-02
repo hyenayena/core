@@ -25,6 +25,8 @@ test('tool specs are neutral JSON Schema', () => {
 	assert.deepEqual(run.inputSchema.properties['command'], {type: 'string', maxLength: 4096, description: 'The full command line, command name first'});
 	assert.deepEqual(run.inputSchema.properties['commands'], {type: 'array', items: {type: 'string', maxLength: 4096}, minItems: 1, maxItems: BATCH_MAX_LINES});
 	assert.deepEqual(run.inputSchema.properties['stopOnError'], {type: 'boolean'});
+	assert.deepEqual(run.inputSchema.properties['description'], {type: 'string', maxLength: 200, description: 'What the call does, in a few plain words, shown to the user'});
+	assert.match(run.description, /"description"/);
 	const read = COMMAND_TOOLS.read_output;
 	assert.equal(read.name, 'read_output');
 	assert.deepEqual(read.inputSchema.required, ['id']);

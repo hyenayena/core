@@ -1,6 +1,6 @@
 {
 	"name": "core",
-	"version": "0.23.22",
+	"version": "0.23.23",
 	"category": "ui",
 	"description": "Core module",
 	"runtime": "node",
