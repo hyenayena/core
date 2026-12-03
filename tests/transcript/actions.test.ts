@@ -18,8 +18,14 @@ test('actionAt finds the action of the printed line under the offset', () => {
 	const text = '\u001b[2mhead\u001b[0m\nbody\nend';
 	const layout = lineLayout(text, ['head', 'body', 'end']);
 	const line = {id: 1, text, actions: [{line: 0, copy: 'A'}, {line: 2, copy: 'C'}]};
-	assert.equal(actionAt(line, layout, 2)?.copy, 'A');
+	const copyOf = (a: ReturnType<typeof actionAt>) => (a !== undefined && 'copy' in a ? a.copy : undefined);
+	assert.equal(copyOf(actionAt(line, layout, 2)), 'A');
 	assert.equal(actionAt(line, layout, 6), undefined);
-	assert.equal(actionAt(line, layout, 11)?.copy, 'C');
+	assert.equal(copyOf(actionAt(line, layout, 11)), 'C');
 	assert.equal(actionAt({}, layout, 0), undefined);
+});
+
+test('cleanActions keeps a press action with a function and drops one without', () => {
+	const press = () => {};
+	assert.deepEqual(cleanActions([{line: 0, press}, {line: 1, press: 'x'}]), [{line: 0, press}]);
 });

@@ -16,7 +16,9 @@ import type {
 	Logger,
 	MountControl,
 	MountTarget,
+	PrintAction,
 	PrintOptions,
+	RenderedPrint,
 	StyledBlock,
 	UiElement,
 	ViewHost,
@@ -74,7 +76,7 @@ import {
 	type Span,
 } from './transcript/selection.js';
 
-type Line = {id: number; text: string; tone?: ThemeTone; welcome?: boolean; alert?: boolean};
+type Line = {id: number; text: string; tone?: ThemeTone; welcome?: boolean; alert?: boolean; actions?: readonly PrintAction[]; render?: (width: number) => string | RenderedPrint};
 
 type Pending = {id: number; resolve: () => void; reject: (error: Error) => void};
 
@@ -583,6 +585,8 @@ export default function App({
 		if (welcomeBelowNext.current) releaseWelcome(line);
 		else setLines(prev => [...prev, line].slice(-MAX_LINES));
 	};
+	// A new object misses the render and row caches (both keyed by the line), so the print is drawn again.
+	const redrawLines = (which: (l: Line) => boolean) => setLines(prev => prev.map(l => (l.render && which(l) ? {...l} : l)));
 	const printMainStyled = (blocks: unknown) => {
 		const styled = normalizeStyled(blocks);
 		const plain = plainLines(styled);
@@ -757,6 +761,7 @@ export default function App({
 					print: target === 'main' ? (text, options) => printMain(text, undefined, options) : fallbackPrint,
 					host: makeHost(target, id),
 					copyToClipboard: text => copyToClipboard(stdout, text),
+					...(target === 'main' && {refresh: () => redrawLines(() => true)}),
 				};
 				let element: UiElement;
 				try {
@@ -1073,6 +1078,15 @@ export default function App({
 				clearSelection();
 				const under = rowUnder(e, abs);
 				if (under) press.flash(under.key);
+				if ('press' in action) {
+					try {
+						action.press();
+					} catch (error) {
+						log.warn('print action failed', {errClass: error instanceof Error ? error.name : typeof error});
+					}
+					redrawLines(l => l.id === line.id);
+					return true;
+				}
 				showCopyNotice(copyToClipboard(stdout, action.copy) ? `Copied ${action.copy.length} character${action.copy.length === 1 ? '' : 's'}` : 'Too long to copy');
 				return true;
 			}
