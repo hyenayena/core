@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {GLYPHS, SPINNER, asciiGlyphs, glyph, spinnerFrame, spinnerFrames, type GlyphName} from '../../src/kit/glyphs.js';
+import {GLYPHS, SPINNER, SPINNER_STYLES, asciiGlyphs, glyph, spinnerFrame, spinnerFrames, type GlyphName} from '../../src/kit/glyphs.js';
 import {cellWidth, stringCells} from '../../src/hints/width.js';
 
 const names = Object.keys(GLYPHS) as GlyphName[];
@@ -65,4 +65,13 @@ test('todo glyph', () => {
 test('shell glyph', () => {
 	assert.equal(glyph('shell'), '!');
 	assert.equal(glyph('shell', {ascii: true}), '!');
+});
+
+test('spinner styles: star starts full, blink is a dot then nothing, every frame one cell', () => {
+	assert.equal(spinnerFrame(0, {style: 'star'}), '✻');
+	assert.equal(spinnerFrame(0, {style: 'blink'}), '⏺');
+	assert.equal(spinnerFrame(1, {style: 'blink'}), ' ');
+	assert.equal(spinnerFrame(1, {style: 'blink', ascii: true}), ' ');
+	assert.equal(spinnerFrame(0), '⣾', 'braille stays the default');
+	for (const s of Object.values(SPINNER_STYLES)) for (const f of [...s.frames, ...s.ascii]) assert.equal(stringCells(f), 1, f);
 });
