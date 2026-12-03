@@ -189,7 +189,7 @@ export {
 	type PaceOptions,
 	type PaceState,
 } from './stream-pace.js';
-export {GLYPHS, SPINNER, glyph, spinnerFrames, spinnerFrame, asciiGlyphs, type GlyphDef, type GlyphName} from './glyphs.js';
+export {GLYPHS, SPINNER, SPINNER_STYLES, type SpinnerStyle, glyph, spinnerFrames, spinnerFrame, asciiGlyphs, type GlyphDef, type GlyphName} from './glyphs.js';
 export {
 	COLUMN_BREAKPOINTS,
 	ROW_BREAKPOINTS,

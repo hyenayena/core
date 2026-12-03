@@ -54,11 +54,21 @@ export function glyph(name: GlyphName, options: {ascii?: boolean} = {}): string 
 	return options.ascii === true ? (g.ascii ?? g.char) : g.char;
 }
 
-export function spinnerFrames(options: {ascii?: boolean} = {}): readonly string[] {
-	return options.ascii === true ? SPINNER.ascii : SPINNER.frames;
+// `star` grows and shrinks (frame 0 is full, so a still spinner reads as a star); `blink` is a dot that is there, then not.
+export const SPINNER_STYLES = Object.freeze({
+	braille: SPINNER,
+	star: Object.freeze({frames: Object.freeze(['✻', '✽', '✻', '✶', '✳', '✢', '·', '✢', '✳', '✶']), ascii: Object.freeze(['*', '+', '.', '+']), intervalMs: 160}),
+	blink: Object.freeze({frames: Object.freeze(['⏺', ' ']), ascii: Object.freeze(['*', ' ']), intervalMs: 500}),
+});
+
+export type SpinnerStyle = keyof typeof SPINNER_STYLES;
+
+export function spinnerFrames(options: {ascii?: boolean; style?: SpinnerStyle} = {}): readonly string[] {
+	const s = SPINNER_STYLES[options.style ?? 'braille'];
+	return options.ascii === true ? s.ascii : s.frames;
 }
 
-export function spinnerFrame(tick: number, options: {ascii?: boolean} = {}): string {
+export function spinnerFrame(tick: number, options: {ascii?: boolean; style?: SpinnerStyle} = {}): string {
 	const frames = spinnerFrames(options);
 	const n = frames.length;
 	return frames[(((Math.floor(tick) % n) + n) % n)] as string;
