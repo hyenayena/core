@@ -157,13 +157,16 @@ let nextId = 0;
 const MAX_ALERTS = 5;
 const ALERT_CHARS = 300;
 
-export function alertLines(alerts: unknown): {text: string; tone?: ThemeTone}[] {
+/** A notice the host or a module sends after start ({text, detail?}), printed like a startup alert but calmer. */
+export const NOTICE_TOPIC = 'yena.notice';
+
+export function alertLines(alerts: unknown, mark: {sign: string; tone: ThemeTone} = {sign: '!', tone: 'warn'}): {text: string; tone?: ThemeTone}[] {
 	if (!Array.isArray(alerts)) return [];
 	const lines: {text: string; tone?: ThemeTone}[] = [];
 	for (const alert of alerts.slice(0, MAX_ALERTS) as {text?: unknown; detail?: unknown}[]) {
 		const text = sanitizeText(alert?.text, ALERT_CHARS);
 		if (!text) continue;
-		lines.push({text: `! ${text}`, tone: 'warn'});
+		lines.push({text: `${mark.sign} ${text}`, tone: mark.tone});
 		const detail = sanitizeText(alert?.detail, ALERT_CHARS);
 		if (detail) lines.push({text: `  ${detail}`, tone: 'muted'});
 	}
@@ -585,6 +588,14 @@ export default function App({
 		if (welcomeBelowNext.current) releaseWelcome(line);
 		else setLines(prev => [...prev, line].slice(-MAX_LINES));
 	};
+	const printRef = useRef(printMain);
+	printRef.current = printMain;
+	useEffect(() => {
+		if (!events) return;
+		return events.on(NOTICE_TOPIC, payload => {
+			for (const l of alertLines([payload], {sign: '•', tone: 'accent'})) printRef.current(l.text, l.tone);
+		});
+	}, [events]);
 	// A new object misses the render and row caches (both keyed by the line), so the print is drawn again.
 	const redrawLines = (which: (l: Line) => boolean) => setLines(prev => prev.map(l => (l.render && which(l) ? {...l} : l)));
 	const printMainStyled = (blocks: unknown) => {

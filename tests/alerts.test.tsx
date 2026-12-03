@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import {Text} from 'ink';
-import App, {alertLines} from '../src/app.js';
+import App, {alertLines, NOTICE_TOPIC} from '../src/app.js';
 import {createRegistry} from '../src/commands.js';
 import {mountHarness} from './testkit.js';
-import type {Command} from '../../../src/api.js';
+import type {Command, EventBus} from '../../../src/api.js';
 
 const ESC = String.fromCharCode(27);
 const ALERT = {text: 'Dev mode: /workplace/yena failed to start, running the image. Run fix to repair it.', detail: 'exited with code 5 before it was ready'};
@@ -40,5 +40,25 @@ test('no alerts, no alert lines', async () => {
 	const h = mountHarness(<App registry={createRegistry([])} />);
 	await h.settle();
 	assert.doesNotMatch(h.allOutput(), /^! /m);
+	h.unmount();
+});
+
+test('a notice sent after start is printed, a malformed one is not', async () => {
+	const handlers = new Map<string, ((p: unknown) => void)[]>();
+	const events: EventBus = {
+		emit: (topic, payload) => handlers.get(topic)?.forEach(h => h(payload)),
+		on: (topic, handler) => {
+			handlers.set(topic, [...(handlers.get(topic) ?? []), handler]);
+			return () => handlers.set(topic, (handlers.get(topic) ?? []).filter(h => h !== handler));
+		},
+	};
+	const h = mountHarness(<App registry={createRegistry([])} events={events} />, {columns: 140, rows: 30});
+	await h.settle();
+	events.emit(NOTICE_TOPIC, {text: 'Updates: web 0.3.1 → 0.4.0', detail: 'mod update web'});
+	events.emit(NOTICE_TOPIC, {text: 42});
+	await h.settle();
+	assert.match(h.lastFrame(), /• Updates: web 0\.3\.1 → 0\.4\.0/);
+	assert.match(h.lastFrame(), /mod update web/);
+	assert.doesNotMatch(h.lastFrame(), /42/);
 	h.unmount();
 });
