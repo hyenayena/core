@@ -282,6 +282,25 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 				exit: deps.exit,
 				signal: controller.signal,
 				caller,
+				confirm: async question => {
+					const ask = req.confirm;
+					if (typeof ask !== 'function' || ended || controller.signal.aborted) return false;
+					try {
+						const answer = await raceAbort(
+							ask({
+								line: parsed.line,
+								command: meta.command ?? parsed.name,
+								...(meta.subcommand !== undefined && {subcommand: meta.subcommand}),
+								caller,
+								question: sanitizeText(String(question), 600),
+							}),
+							controller.signal,
+						);
+						return answer === true;
+					} catch {
+						return false;
+					}
+				},
 			};
 
 			const mountView = deps.mountView;

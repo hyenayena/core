@@ -83,6 +83,18 @@ test('confirm receives the request and a throwing confirm declines', async () =>
 	assert.equal(r.status, 'declined');
 });
 
+test('a running command asks the user through confirm with a question; no confirm means no', async () => {
+	const answers: boolean[] = [];
+	const asker: Command = {name: 'q', description: 'q', agent: 'safe', run: async (_a, ctx) => { answers.push(await ctx.confirm!('Read w/a?\u0007')); }};
+	const s = setup({commands: [asker]});
+	const seen: unknown[] = [];
+	assert.equal((await run(s, 'q', {confirm: async (req: unknown) => (seen.push(req), true)})).status, 'ok');
+	assert.deepEqual(seen, [{line: 'q', command: 'q', caller: 'tester', question: 'Read w/a?'}], 'a safe command still asks; the question is sanitised');
+	await run(s, 'q');
+	await run(s, 'q', {confirm: async () => { throw new Error('boom'); }});
+	assert.deepEqual(answers, [true, false, false]);
+});
+
 test('deny never runs', async () => {
 	let ran = false;
 	const s = setup({commands: [{name: 'd', description: 'd', agent: 'deny', run: () => { ran = true; }}]});
@@ -297,7 +309,7 @@ test('list reflects commands added later and carries effective policies', async 
 	assert.deepEqual(names, ['a:safe', 'late:confirm']);
 });
 
-test('the agent context offers print, printStyled, clear, exit, signal and caller only', async () => {
+test('the agent context offers print, printStyled, clear, exit, signal, caller and confirm only', async () => {
 	let keys: string[] = [];
 	const probe: Command = {
 		name: 'probe',
@@ -310,7 +322,7 @@ test('the agent context offers print, printStyled, clear, exit, signal and calle
 	};
 	const s = setup({commands: [probe]});
 	await run(s, 'probe');
-	assert.deepEqual(keys, ['caller', 'clear', 'exit', 'print', 'printStyled', 'signal']);
+	assert.deepEqual(keys, ['caller', 'clear', 'confirm', 'exit', 'print', 'printStyled', 'signal']);
 	assert.deepEqual(s.cleared, [1]);
 });
 
