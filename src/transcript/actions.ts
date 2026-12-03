@@ -9,8 +9,10 @@ export function cleanActions(actions: unknown): PrintAction[] | undefined {
 	for (const a of actions as unknown[]) {
 		if (out.length >= MAX_ACTIONS) break;
 		if (typeof a !== 'object' || a === null) continue;
-		const {line, copy} = a as Record<string, unknown>;
-		if (typeof line === 'number' && Number.isSafeInteger(line) && line >= 0 && typeof copy === 'string' && copy !== '') out.push({line, copy});
+		const {line, copy, press} = a as Record<string, unknown>;
+		if (typeof line !== 'number' || !Number.isSafeInteger(line) || line < 0) continue;
+		if (typeof copy === 'string' && copy !== '') out.push({line, copy});
+		else if (typeof press === 'function') out.push({line, press: press as () => void});
 	}
 	return out.length > 0 ? out : undefined;
 }
