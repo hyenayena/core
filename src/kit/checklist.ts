@@ -15,6 +15,7 @@ export type ChecklistOptions = {
 	mode: 'line' | 'summary' | 'full';
 	maxRows?: number;
 	spinner?: string;
+	spinnerTone?: ThemeTone;
 	flash?: string;
 	doneLabel?: string;
 	depth?: ColorDepth;
@@ -70,7 +71,7 @@ export function checklistRows(o: ChecklistOptions): string[] {
 				return `${INDENT}${paint(glyph('check', {ascii}), 'ok', depth)} ${paint(i.text, 'muted', depth)}`;
 			case 'active':
 				return spinner !== undefined
-					? `${INDENT}${paint(spinner, 'running', depth)} ${i.text}`
+					? `${INDENT}${paint(spinner, o.spinnerTone ?? 'running', depth)} ${i.text}`
 					: `${INDENT}${paint(glyph('marker', {ascii}), 'running', depth)} ${i.text}`;
 			case 'open':
 				return `${INDENT}${paint(glyph('todo', {ascii}), 'muted', depth)} ${paint(i.text, 'muted', depth)}`;
@@ -91,7 +92,7 @@ export function checklistRows(o: ChecklistOptions): string[] {
 			{forms: [head()], keep: true},
 		];
 		if (!allDone && activeIndex >= 0) {
-			const mark = spinner !== undefined ? paint(spinner, 'running', depth) : paint(glyph('marker', {ascii}), 'running', depth);
+			const mark = spinner !== undefined ? paint(spinner, o.spinnerTone ?? 'running', depth) : paint(glyph('marker', {ascii}), 'running', depth);
 			segments.push({forms: shorten(items[activeIndex]!.text, `${mark} `, undefined), keep: false});
 		}
 		if (!allDone && nextIndex >= 0) {
