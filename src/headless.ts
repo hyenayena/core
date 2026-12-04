@@ -2,6 +2,7 @@ import type {Command, CommandContext, HeadlessMain} from '../../../src/api.js';
 import {createCommandBridge, hasUnsafeChars, MAX_LINE} from './agent/bridge.js';
 import {errorLogFields} from './error-lines.js';
 import {createRegistry} from './commands.js';
+import {serve} from './serve.js';
 import {buildCatalog} from './hints/catalog.js';
 import {completionLines} from './hints/catalog-lines.js';
 import {walkPath} from './hints/path.js';
@@ -15,7 +16,10 @@ import {isQuitLine} from './view/keys.js';
 const fail = (message: string): Error => Object.assign(new Error(message), {exitCode: 2});
 
 const headless: HeadlessMain = async (yena, request) => {
-	const registry = createRegistry(yena.commands, yena.log, {transfer: {modules: yena.modules, build: yena.build, dataDir: yena.dataDir, log: yena.log}});
+	const registry = createRegistry(yena.commands, yena.log, {
+		transfer: {modules: yena.modules, build: yena.build, dataDir: yena.dataDir, log: yena.log},
+		...(yena.service && {service: yena.service}),
+	});
 	const catalog = () => buildCatalog(registry.commands);
 	if (request.catalog) {
 		const lines = completionLines(catalog());
@@ -23,6 +27,7 @@ const headless: HeadlessMain = async (yena, request) => {
 		return;
 	}
 	loadPrefs(yena.dataDir);
+	if (request.serve) return serve({registry, catalog, log: yena.log, listen: request.serve.listen});
 
 	const line = joinWords(request.args);
 	if (line.trim() === '') throw fail('The command line is empty');

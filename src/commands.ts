@@ -1,4 +1,4 @@
-import type {Command, CommandContext, EventBus, Logger, MountControl, SettingsTab, UiElement} from '../../../src/api.js';
+import type {Command, CommandContext, EventBus, Logger, MountControl, ServiceClient, SettingsTab, UiElement} from '../../../src/api.js';
 import {reportReload, type ReloadNotice} from './kit/reload.js';
 import {runSourceOf} from './run-source.js';
 import {collectSettingsTabs} from './view/settings-tabs.js';
@@ -123,7 +123,39 @@ function printHelp(catalog: Catalog, path: readonly string[], ctx: CommandContex
 	else printStyled(ctx, blocks);
 }
 
-export function createRegistry(extra: Command[], log: Logger = noopLog, options: {transfer?: TransferDeps; reload?: () => void; events?: EventBus} = {}): Registry {
+export const isServiceCommand = (command: Command): boolean => {
+	try {
+		return command?.service === true;
+	} catch {
+		return false;
+	}
+};
+
+/**
+ * A service command in a window while the background service runs: it runs there (its server, connections and
+ * timers live in the service) and its autostart is the service's. When the service is gone it runs here again.
+ */
+export function viaService(command: Command, client: ServiceClient, log: Logger = noopLog): Command {
+	const name = command.name;
+	const run: Command['run'] = async (args, ctx) => {
+		try {
+			await client.run({name, args: Array.isArray(args) ? [...args] : [], ...(typeof ctx.caller === 'string' && {caller: ctx.caller})}, ctx);
+		} catch (error) {
+			if ((error as {code?: unknown} | null)?.code !== 'ESERVICEDOWN') throw error;
+			log.warn('service down, running here', {command: name});
+			await command.run(args, ctx);
+		}
+	};
+	return Object.create(command, {run: {value: run, enumerable: true}, autostart: {value: false, enumerable: true}}) as Command;
+}
+
+export function createRegistry(
+	extra: Command[],
+	log: Logger = noopLog,
+	options: {transfer?: TransferDeps; reload?: () => void; events?: EventBus; service?: ServiceClient} = {},
+): Registry {
+	const client = options.service;
+	if (client) extra = extra.map(c => (isServiceCommand(c) ? viaService(c, client, log) : c));
 	const commands: Command[] = [
 		{
 			name: 'help',
