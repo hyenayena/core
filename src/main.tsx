@@ -13,7 +13,12 @@ const main: ModuleMain = yena => {
 	startFrameMetrics({log: yena.log});
 	setTerminalTitle(process.stdout, APP_TITLE);
 	loadPrefs(yena.dataDir);
-	const registry = createRegistry(yena.commands, yena.log, {transfer: {modules: yena.modules, build: yena.build, dataDir: yena.dataDir, log: yena.log}, events: yena.events, ...(yena.reload && {reload: yena.reload})});
+	const registry = createRegistry(yena.commands, yena.log, {
+		transfer: {modules: yena.modules, build: yena.build, dataDir: yena.dataDir, log: yena.log},
+		events: yena.events,
+		...(yena.reload && {reload: yena.reload}),
+		...(yena.service && {service: yena.service}),
+	});
 	const proxy = process.stdin.isTTY ? createInputProxy(process.stdin) : undefined;
 	const mouse = proxy ? createMouseTerminal(process.stdout, proxy) : undefined;
 	if (mouse) process.once('exit', () => mouse.shutdown());
