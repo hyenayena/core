@@ -20,7 +20,7 @@ const press = (x: number, y: number) => `${ESC}[<0;${x};${y}M`;
 const drag = (x: number, y: number) => `${ESC}[<32;${x};${y}M`;
 const release = (x: number, y: number) => `${ESC}[<0;${x};${y}m`;
 
-function setup() {
+function setup(shown: string[] = []) {
 	delete process.env[CLIPBOARD_DIR_ENV];
 	let control: MountControl | undefined;
 	const commands: Command[] = [
@@ -41,7 +41,7 @@ function setup() {
 	const stdout = createFakeStdout(size);
 	const proxy = createInputProxy(tty, {size: () => ({columns: stdout.columns, rows: stdout.rows})});
 	const mouse = createMouseTerminal(stdout, proxy);
-	const h = mountHarness(<App registry={createRegistry(commands)} mouse={mouse} />, size, {tty, stdin: proxy.stream, stdout});
+	const h = mountHarness(<App registry={createRegistry(commands)} mouse={mouse} showPlain={text => void shown.push(text)} />, size, {tty, stdin: proxy.stream, stdout});
 	const send = async (text: string) => {
 		h.press(text);
 		await h.settle(40);
@@ -180,5 +180,24 @@ test('a click on a printed line with an action copies its text, other lines copy
 	await send(press(3, header) + release(3, header));
 	assert.ok(copied(h.allOutput(), 'the code'), 'copied the action text');
 	assert.match(h.lastFrame(), /Copied 8 characters/);
+	h.unmount();
+});
+
+test('Ctrl+X shows the last copied text on the plain terminal, for terminals that ignore OSC 52', async () => {
+	const shown: string[] = [];
+	const {h, send, rowOf, print} = setup(shown);
+	await h.settle(60);
+	await send('\x18');
+	assert.deepEqual(shown, []);
+	assert.match(h.lastFrame(), /Nothing copied yet/);
+	print('alpha beta gamma');
+	await h.settle(40);
+	const y = rowOf('alpha beta');
+	await send(press(1, y));
+	await send(drag(11, y));
+	await send(release(11, y));
+	assert.match(h.lastFrame(), /Copied 10 characters · not in the clipboard\? Ctrl\+X shows it to select/);
+	await send('\x18');
+	assert.deepEqual(shown, ['alpha beta']);
 	h.unmount();
 });

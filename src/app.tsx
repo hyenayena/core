@@ -45,10 +45,11 @@ import {
 import {colorDepth, type ThemeTone} from './kit/theme.js';
 import {appendEntries, beginSection, endSection, hasFolds, sectionRows, toggleFold, type PanelEntry, type PanelRow, type PanelSection } from './panel/sections.js';
 import {normalizeStyled, plainLines, renderStyled} from './kit/styled.js';
-import {focusMove, isConsoleToggle, isFoldToggle, isHostKey, isQuitLine} from './view/keys.js';
+import {focusMove, isConsoleToggle, isFoldToggle, isHostKey, isQuitLine, isShowCopied} from './view/keys.js';
 import type {ViewCommandHost, ViewCommandInfo} from './view/view-commands.js';
 import {ViewLayoutContext} from './view/use-view-host.js';
 import {copyToClipboard} from './view/clipboard.js';
+import {SHOW_COPIED_HINT, showPlain as plainTerminal} from './view/show-plain.js';
 import {actionAt, cleanActions} from './transcript/actions.js';
 import {runSuspended} from './view/suspend.js';
 import {frameMetrics} from './kit/frame-metrics.js';
@@ -103,7 +104,7 @@ const SPLIT_MIN_COLUMNS = COLUMN_BREAKPOINTS.normal;
 const MAX_MOUSE_LISTENERS = 8;
 const RUN_LINE_MAX = 4096;
 const MULTI_CLICK_MS = 400;
-const COPY_NOTICE_MS = 2000;
+const COPY_NOTICE_MS = 4000;
 export const AUTO_PANEL_GRACE_MS = 3000;
 // A view may print its first lines late (the chat's banner intro); the welcome waits so it does not jump below them.
 export const WELCOME_HOLD_MS = 2000;
@@ -182,6 +183,7 @@ export default function App({
 	graceMs = AUTO_PANEL_GRACE_MS,
 	alerts,
 	events,
+	showPlain = plainTerminal,
 }: {
 	registry: Registry;
 	log?: Logger;
@@ -190,6 +192,7 @@ export default function App({
 	graceMs?: number;
 	alerts?: unknown;
 	events?: EventBus;
+	showPlain?: (text: string, out: {write: (s: string) => unknown}) => void;
 }) {
 	const {exit, suspendTerminal} = useApp();
 	const {stdout} = useStdout();
@@ -536,6 +539,23 @@ export default function App({
 			if (alive.current) setCopyNotice(undefined);
 		}, COPY_NOTICE_MS);
 	};
+	// Every copy goes through here: it is kept so Ctrl+X can show it where the terminal does not take OSC 52.
+	const lastCopied = useRef<string | undefined>(undefined);
+	const copyText = (text: string): boolean => {
+		const ok = copyToClipboard(stdout, text);
+		if (ok) lastCopied.current = text;
+		return ok;
+	};
+	const copiedNotice = (text: string) =>
+		showCopyNotice(copyText(text) ? `Copied ${text.length} character${text.length === 1 ? '' : 's'} · not in the clipboard? ${SHOW_COPIED_HINT}` : 'Too long to copy');
+	const showCopied = () => {
+		const text = lastCopied.current;
+		if (text === undefined) return showCopyNotice('Nothing copied yet');
+		runSuspended(suspendTerminal, () => showPlain(text, stdout), {mouse, input}).catch((error: unknown) => {
+			log.warn('showing the copied text failed', {errClass: error instanceof Error ? error.name : typeof error});
+			if (alive.current) showCopyNotice('Could not show the copied text');
+		});
+	};
 	const clearSelection = () => {
 		dragRef.current = null;
 		setSelection(null);
@@ -771,7 +791,7 @@ export default function App({
 					close: () => settle(target, id),
 					print: target === 'main' ? (text, options) => printMain(text, undefined, options) : fallbackPrint,
 					host: makeHost(target, id),
-					copyToClipboard: text => copyToClipboard(stdout, text),
+					copyToClipboard: copyText,
 					...(target === 'main' && {refresh: () => redrawLines(() => true)}),
 				};
 				let element: UiElement;
@@ -844,7 +864,7 @@ export default function App({
 			printStyled: blocks => (ownsMain ? printMainStyled : styled)(blocks),
 			clear: clearAll,
 			exit,
-			copyToClipboard: text => copyToClipboard(stdout, text),
+			copyToClipboard: copyText,
 			suspend: fn => runSuspended(suspendTerminal, fn, {mouse, input}),
 			mount: mount(
 				text => out(text),
@@ -957,6 +977,10 @@ export default function App({
 			outputScroll.current?.finish();
 		}
 		if (selectionRef.current || dragRef.current) clearSelection();
+		if (isShowCopied(input, key)) {
+			showCopied();
+			return;
+		}
 		const direction = focusMove(key);
 		if (direction) {
 			moveFocus(direction);
@@ -1042,7 +1066,7 @@ export default function App({
 	const copySelection = (span: Span) => {
 		const text = selectedText(linesRef.current, span, layoutOf, widthRef.current);
 		if (text === '') return;
-		showCopyNotice(copyToClipboard(stdout, text) ? `Copied ${text.length} character${text.length === 1 ? '' : 's'}` : 'Too long to copy');
+		copiedNotice(text);
 	};
 
 	const selectionMouse = (e: MouseInputEvent): boolean => {
@@ -1098,7 +1122,7 @@ export default function App({
 					redrawLines(l => l.id === line.id);
 					return true;
 				}
-				showCopyNotice(copyToClipboard(stdout, action.copy) ? `Copied ${action.copy.length} character${action.copy.length === 1 ? '' : 's'}` : 'Too long to copy');
+				copiedNotice(action.copy);
 				return true;
 			}
 			dragRef.current = {anchor: mark, moved: false};

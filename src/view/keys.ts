@@ -11,7 +11,10 @@ export function focusMove(key?: KeyLike): FocusDirection | undefined {
 	return key.leftArrow ? 'left' : key.rightArrow ? 'right' : undefined;
 }
 
-export const isHostKey = (input: string, key?: KeyLike): boolean => isConsoleToggle(input, key) || focusMove(key) !== undefined;
+// Shows the last copied text on the plain terminal, for terminals the copy does not reach.
+export const isShowCopied = (input: string, key?: KeyLike): boolean => Boolean(key?.ctrl) && input === 'x';
+
+export const isHostKey = (input: string, key?: KeyLike): boolean => isConsoleToggle(input, key) || focusMove(key) !== undefined || isShowCopied(input, key);
 
 const QUIT_LINES = new Set([':q', ':q!']);
 
