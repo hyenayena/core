@@ -88,6 +88,7 @@ export async function serve(deps: ServeDeps): Promise<void> {
 				commandBridge: bridge,
 				origin: 'ui',
 				...(io.copyToClipboard && {copyToClipboard: io.copyToClipboard}),
+				...(io.terminal && {terminal: io.terminal}),
 			});
 			log.info('ui command', {command: name, status: 'ok', ms: Date.now() - started});
 		} catch (error) {
