@@ -1,4 +1,4 @@
-import type {Command, CommandContext, Logger, ServiceHandler, StyledBlock} from '../../../src/api.js';
+import type {Command, CommandContext, LineRunner, Logger, ServiceHandler, StyledBlock} from '../../../src/api.js';
 import {createCommandBridge} from './agent/bridge.js';
 import {isServiceCommand, type Registry} from './commands.js';
 import {errorLogFields} from './error-lines.js';
@@ -6,6 +6,7 @@ import type {Catalog} from './hints/catalog.js';
 import {sanitizeBlock} from './hints/sanitize.js';
 import {commandError} from './kit/command-error.js';
 import {plainLines} from './kit/styled.js';
+import {resolveLine} from './resolve-line.js';
 import {getPrefs} from './view/prefs.js';
 
 export type ServeDeps = {
@@ -13,6 +14,8 @@ export type ServeDeps = {
 	catalog: () => Catalog;
 	log: Logger;
 	listen: (handler: ServiceHandler) => void;
+	/** The host's ui link: it runs any console line a paired ui sends, as the user. */
+	lines?: (runner: LineRunner) => void;
 	// Where the service's own output goes (its log on stdout: ./yena logs).
 	write?: (line: string) => void;
 };
@@ -65,5 +68,27 @@ export async function serve(deps: ServeDeps): Promise<void> {
 			...(run.caller !== undefined && {caller: run.caller}),
 			...(io.confirm && {confirm: io.confirm}),
 		});
+	});
+
+	deps.lines?.(async (line, io) => {
+		const {command, args} = resolveLine(line, deps.registry, deps.catalog);
+		const started = Date.now();
+		const name = String(command.name);
+		try {
+			await command.run(args, {
+				print: text => io.print(sanitizeBlock(typeof text === 'string' ? text : String(text))),
+				printStyled: io.printStyled,
+				clear() {},
+				exit() {},
+				signal: io.signal,
+				commandBridge: bridge,
+				origin: 'ui',
+				...(io.copyToClipboard && {copyToClipboard: io.copyToClipboard}),
+			});
+			log.info('ui command', {command: name, status: 'ok', ms: Date.now() - started});
+		} catch (error) {
+			log.info('ui command', {command: name, status: 'error', ms: Date.now() - started, ...errorLogFields(error)});
+			throw error;
+		}
 	});
 }

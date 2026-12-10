@@ -91,3 +91,29 @@ test('the service starts only the service commands and runs only those for a win
 	await assert.rejects(handler({name: 'nope', args: []}, io), /does not run in the yena service/);
 	assert.ok(!calls.includes('chatty'));
 });
+
+test('the service runs any console line a ui sends, as the user, and refuses a bad line with the reason', async () => {
+	const calls: string[] = [];
+	const other: Command = {name: 'chatty', description: 'x', run: (args, ctx) => (calls.push(`chatty:${args.join(' ')}${ctx.caller ? ' by a caller' : ''}${ctx.origin ? ` from the ${ctx.origin}` : ''}`), ctx.print('hi \u001b[31mthere'), void ctx.copyToClipboard?.('copied'))};
+	let runner: import('../../../src/api.js').LineRunner | undefined;
+	const original = process.stdout.write;
+	process.stdout.write = (() => true) as typeof process.stdout.write;
+	try {
+		const yena: Yena = {commands: [other], dataDir: mkdtempSync(join(tmpdir(), 'core-serve-')), events: {} as never, log};
+		await headless(yena, {args: [], serve: {listen() {}, lines: r => void (runner = r)}});
+	} finally {
+		process.stdout.write = original;
+	}
+	assert.ok(runner);
+	const printed: string[] = [];
+	const clips: string[] = [];
+	const io = {print: (t: string) => void printed.push(t), printStyled() {}, signal: new AbortController().signal, copyToClipboard: (t: string) => (clips.push(t), true)};
+	await runner('chatty a "b c"', io);
+	assert.deepEqual(calls, ['chatty:a b c from the ui']);
+	assert.equal(printed.length, 1);
+	assert.doesNotMatch(printed[0] as string, /\u001b/, 'control characters are cleaned');
+	assert.deepEqual(clips, ['copied']);
+	await assert.rejects(runner('nope', io), (e: Error & {exitCode?: number}) => e.exitCode === 2 && /nope/.test(e.message));
+	await assert.rejects(runner('', io), /empty/);
+	await assert.rejects(runner('chatty \u0007', io), /control or formatting/);
+});
