@@ -24,7 +24,7 @@ const headless: HeadlessMain = async (yena, request) => {
 		return;
 	}
 	loadPrefs(yena.dataDir);
-	if (request.serve) return serve({registry, catalog, log: yena.log, listen: request.serve.listen, ...(request.serve.lines && {lines: request.serve.lines})});
+	if (request.serve) return serve({registry, catalog, log: yena.log, listen: request.serve.listen, ...(request.serve.lines && {lines: request.serve.lines}), ...(request.serve.catalog && {exposeCatalog: request.serve.catalog})});
 
 	const resolved = resolveLine(joinWords(request.args), registry, catalog);
 	const {command} = resolved;

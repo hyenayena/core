@@ -1,4 +1,4 @@
-import type {Command, CommandContext, LineRunner, Logger, ServiceHandler, StyledBlock} from '../../../src/api.js';
+import type {Command, CommandContext, LineRunner, Logger, ServiceHandler, StyledBlock, UiCatalogProvider} from '../../../src/api.js';
 import {createCommandBridge} from './agent/bridge.js';
 import {isServiceCommand, type Registry} from './commands.js';
 import {errorLogFields} from './error-lines.js';
@@ -16,6 +16,8 @@ export type ServeDeps = {
 	listen: (handler: ServiceHandler) => void;
 	/** The host's ui link: it runs any console line a paired ui sends, as the user. */
 	lines?: (runner: LineRunner) => void;
+	/** The host's ui link asks for the catalogue (help and completion in the yena app). */
+	exposeCatalog?: (provider: UiCatalogProvider) => void;
 	// Where the service's own output goes (its log on stdout: ./yena logs).
 	write?: (line: string) => void;
 };
@@ -69,6 +71,8 @@ export async function serve(deps: ServeDeps): Promise<void> {
 			...(io.confirm && {confirm: io.confirm}),
 		});
 	});
+
+	deps.exposeCatalog?.(() => deps.catalog().commands.map(({complete: _complete, index: _index, ...rest}) => rest));
 
 	deps.lines?.(async (line, io) => {
 		const {command, args} = resolveLine(line, deps.registry, deps.catalog);

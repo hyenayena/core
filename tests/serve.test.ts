@@ -96,15 +96,20 @@ test('the service runs any console line a ui sends, as the user, and refuses a b
 	const calls: string[] = [];
 	const other: Command = {name: 'chatty', description: 'x', run: (args, ctx) => (calls.push(`chatty:${args.join(' ')}${ctx.caller ? ' by a caller' : ''}${ctx.origin ? ` from the ${ctx.origin}` : ''}`), ctx.print('hi \u001b[31mthere'), void ctx.copyToClipboard?.('copied'))};
 	let runner: import('../../../src/api.js').LineRunner | undefined;
+	let catalog: import('../../../src/api.js').UiCatalogProvider | undefined;
 	const original = process.stdout.write;
 	process.stdout.write = (() => true) as typeof process.stdout.write;
 	try {
 		const yena: Yena = {commands: [other], dataDir: mkdtempSync(join(tmpdir(), 'core-serve-')), events: {} as never, log};
-		await headless(yena, {args: [], serve: {listen() {}, lines: r => void (runner = r)}});
+		await headless(yena, {args: [], serve: {listen() {}, lines: r => void (runner = r), catalog: p => void (catalog = p)}});
 	} finally {
 		process.stdout.write = original;
 	}
 	assert.ok(runner);
+	const listed = catalog?.() as {name: string; complete?: unknown; index?: unknown}[];
+	assert.ok(listed.some(c => c.name === 'chatty') && listed.some(c => c.name === 'help'));
+	assert.ok(listed.every(c => !('complete' in c) && !('index' in c)), 'no functions or positions');
+	assert.doesNotThrow(() => JSON.stringify(listed));
 	const printed: string[] = [];
 	const clips: string[] = [];
 	const io = {print: (t: string) => void printed.push(t), printStyled() {}, signal: new AbortController().signal, copyToClipboard: (t: string) => (clips.push(t), true)};
