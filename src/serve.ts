@@ -90,6 +90,7 @@ export async function serve(deps: ServeDeps): Promise<void> {
 				...(io.copyToClipboard && {copyToClipboard: io.copyToClipboard}),
 				...(io.terminal && {terminal: io.terminal}),
 				...(io.dialog && {dialog: io.dialog}),
+				...(io.view && {view: io.view}),
 			});
 			log.info('ui command', {command: name, status: 'ok', ms: Date.now() - started});
 		} catch (error) {
