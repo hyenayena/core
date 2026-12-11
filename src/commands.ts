@@ -8,7 +8,7 @@ import {helpBlocks, helpError, helpLines} from './hints/help.js';
 import {MAX_STYLED_BLOCKS, printStyled} from './kit/styled.js';
 import {helpTarget} from './hints/path.js';
 import {commandError} from './kit/command-error.js';
-import {currentTimeZone, configuredTimeZone, formatUtcOffset, zonedParts} from './kit/time.js';
+import {canonicalTimeZone, currentTimeZone, configuredTimeZone, formatUtcOffset, MAX_TIME_ZONE_CHARS, systemTimeZone, zonedParts} from './kit/time.js';
 import {MOTION_ENV, motionFixedBy, reducedMotion} from './kit/motion.js';
 import {noopLog} from './noop-log.js';
 import {createUiCommand} from './gallery/command.js';
@@ -46,6 +46,17 @@ function timeTab(openTimeZone?: (control: MountControl) => UiElement): SettingsT
 				open: control => {
 					if (!openTimeZone) throw new Error('The form is still loading; open it again');
 					return openTimeZone(control);
+				},
+				text: {
+					label: 'Time zone',
+					hint: `IANA name such as Europe/Kyiv; empty uses the system zone (${systemTimeZone()})`,
+					maxLength: MAX_TIME_ZONE_CHARS,
+					initial: () => configuredTimeZone() ?? '',
+					set: value => {
+						const zone = value.trim() === '' ? undefined : canonicalTimeZone(value.trim());
+						if (value.trim() !== '' && !zone) throw new Error(`Unknown time zone "${value.slice(0, 64)}"; use an IANA name such as Europe/Kyiv`);
+						setPrefs({timeZone: zone});
+					},
 				},
 			},
 		],

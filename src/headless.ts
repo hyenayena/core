@@ -1,7 +1,8 @@
 import type {CommandContext, HeadlessMain} from '../../../src/api.js';
 import {createCommandBridge} from './agent/bridge.js';
 import {errorLogFields} from './error-lines.js';
-import {createRegistry} from './commands.js';
+import {createRegistry, settingsTabs} from './commands.js';
+import {settingsCalls} from './view/settings-remote.js';
 import {resolveLine} from './resolve-line.js';
 import {serve} from './serve.js';
 import {buildCatalog} from './hints/catalog.js';
@@ -24,7 +25,11 @@ const headless: HeadlessMain = async (yena, request) => {
 		return;
 	}
 	loadPrefs(yena.dataDir);
-	if (request.serve) return serve({registry, catalog, log: yena.log, listen: request.serve.listen, ...(request.serve.lines && {lines: request.serve.lines}), ...(request.serve.catalog && {exposeCatalog: request.serve.catalog})});
+	if (request.serve) {
+		// A yena app's settings: every tab but Appearance (the app's own).
+		yena.registerUi?.(settingsCalls(() => settingsTabs(registry.commands.filter(c => c.name !== 'settings'))));
+		return serve({registry, catalog, log: yena.log, listen: request.serve.listen, ...(request.serve.lines && {lines: request.serve.lines}), ...(request.serve.catalog && {exposeCatalog: request.serve.catalog})});
+	}
 
 	const resolved = resolveLine(joinWords(request.args), registry, catalog);
 	const {command} = resolved;
