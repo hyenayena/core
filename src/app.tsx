@@ -22,6 +22,7 @@ import type {
 	StyledBlock,
 	UiElement,
 	ViewHost,
+	BuildInfo,
 } from '../../../src/api.js';
 import {noopLog} from './noop-log.js';
 import type {Registry} from './commands.js';
@@ -43,6 +44,7 @@ import {
 	visibleActivity,
 } from './kit/activity.js';
 import {colorDepth, type ThemeTone} from './kit/theme.js';
+import {formatBanner, type BannerNotes} from './kit/banner.js';
 import {appendEntries, beginSection, endSection, hasFolds, sectionRows, toggleFold, type PanelEntry, type PanelRow, type PanelSection } from './panel/sections.js';
 import {normalizeStyled, plainLines, renderStyled} from './kit/styled.js';
 import {focusMove, isConsoleToggle, isFoldToggle, isHostKey, isQuitLine, isShowCopied} from './view/keys.js';
@@ -77,7 +79,7 @@ import {
 	type Span,
 } from './transcript/selection.js';
 
-type Line = {id: number; text: string; tone?: ThemeTone; welcome?: boolean; alert?: boolean; actions?: readonly PrintAction[]; render?: (width: number) => string | RenderedPrint};
+type Line = {id: number; text: string; tone?: ThemeTone; welcome?: boolean; alert?: boolean; banner?: boolean; actions?: readonly PrintAction[]; render?: (width: number) => string | RenderedPrint};
 
 type Pending = {id: number; resolve: () => void; reject: (error: Error) => void};
 
@@ -155,6 +157,13 @@ const subInfo = (s: CatalogSub): ViewCommandInfo => ({
 
 let nextId = 0;
 
+/** The Yena banner as a console line: the logo, the versions and the modules, drawn again at each width. */
+function bannerLine(build: BuildInfo, notes?: BannerNotes): Line {
+	const scrub = (s: string) => sanitizeText(s, 400);
+	const draw = (columns: number) => formatBanner({build, model: null, columns, ...(notes && {notes: notes.get()})}, scrub);
+	return {id: nextId++, text: draw(80), render: w => draw(w), banner: true};
+}
+
 const MAX_ALERTS = 5;
 const ALERT_CHARS = 300;
 
@@ -184,6 +193,8 @@ export default function App({
 	alerts,
 	events,
 	showPlain = plainTerminal,
+	build,
+	bannerNotes,
 }: {
 	registry: Registry;
 	log?: Logger;
@@ -193,6 +204,10 @@ export default function App({
 	alerts?: unknown;
 	events?: EventBus;
 	showPlain?: (text: string, out: {write: (s: string) => unknown}) => void;
+	/** The build the banner shows when the console starts on its own (no view opens at the start). */
+	build?: BuildInfo;
+	/** Updates the banner offers; it is drawn again when they change. */
+	bannerNotes?: BannerNotes;
 }) {
 	const {exit, suspendTerminal} = useApp();
 	const {stdout} = useStdout();
@@ -206,6 +221,8 @@ export default function App({
 	}, [mouse, mouseWanted]);
 	const {columns, rows} = useTerminalSize();
 	const [lines, setLines] = useState<Line[]>(() => [
+		// A console that starts on its own shows the banner a view (the chat) would show.
+		...(build && autostartCommands(registry.commands).length === 0 ? [bannerLine(build, bannerNotes)] : []),
 		{
 			id: nextId++,
 			...(autostartCommands(registry.commands).length > 0
@@ -618,6 +635,7 @@ export default function App({
 	}, [events]);
 	// A new object misses the render and row caches (both keyed by the line), so the print is drawn again.
 	const redrawLines = (which: (l: Line) => boolean) => setLines(prev => prev.map(l => (l.render && which(l) ? {...l} : l)));
+	useEffect(() => bannerNotes?.subscribe(() => redrawLines(l => l.banner === true)), [bannerNotes]);
 	const printMainStyled = (blocks: unknown) => {
 		const styled = normalizeStyled(blocks);
 		const plain = plainLines(styled);

@@ -212,3 +212,20 @@ export {
 	type GalleryRenderer,
 	type GalleryRenderOptions,
 } from './gallery.js';
+export {
+	MASCOT,
+	PAW_STEPS,
+	PAW_PARTS,
+	pawFrame,
+	WORDMARK,
+	PLAIN_LOGO,
+	LOGOS,
+	bannerAnimates,
+	formatBanner,
+	createBannerNotes,
+	type BannerInfo,
+	type BannerNote,
+	type BannerNotes,
+	type Scrub as BannerScrub,
+} from './banner.js';
+export {INTRO_FRAME_MS, GLINT_FRAMES, GLINT_FRAME_MS, createBannerIntro, type BannerIntro} from './banner-intro.js';
