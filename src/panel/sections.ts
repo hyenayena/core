@@ -143,9 +143,11 @@ export function sectionRows(sections: readonly PanelSection[], rowsOf: RowsOf, o
 		const right = [section.caller, folded && body.length > 0 ? `+${body.length}` : undefined, elapsed >= SHOW_ELAPSED_MS ? formatElapsed(elapsed) : undefined]
 			.filter((p): p is string => p !== undefined)
 			.join(' · ');
+		// An assistant's failed run (a caller) is muted: a model's wrong call is no alarm; the user's own stays red.
+		const failTone: ThemeTone = section.caller === undefined ? 'error' : 'muted';
 		const mark =
 			section.status === 'failed'
-				? paint(glyph('cross', {ascii}), 'error', depth)
+				? paint(glyph('cross', {ascii}), failTone, depth)
 				: paint(glyph('prompt', {ascii}), section.status === 'running' ? 'running' : 'accent', depth);
 		out.push({
 			key: `${section.id}:head`,
@@ -158,7 +160,7 @@ export function sectionRows(sections: readonly PanelSection[], rowsOf: RowsOf, o
 		if (section.status === 'failed' && section.note !== undefined) {
 			out.push({
 				key: `${section.id}:note`,
-				text: fit(`${' '.repeat(INDENT)}${paint(section.note, 'error', depth)}`, width),
+				text: fit(`${' '.repeat(INDENT)}${paint(section.note, failTone, depth)}`, width),
 				sectionId: section.id,
 			});
 		}

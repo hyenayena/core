@@ -770,7 +770,7 @@ test('with a section the echo, output and failure go to it and the tee stays qui
 	events.length = 0;
 	const failed = await bridge.run({line: 'boom', caller: 'tester'});
 	assert.equal(failed.status, 'error');
-	assert.deepEqual(events, ['open:boom|tester', 'sec:Error: exploded|error', 'end:failed|boom: error (exploded)']);
+	assert.deepEqual(events, ['open:boom|tester', 'sec:Error: exploded|muted', 'end:failed|boom: error (exploded)']);
 	events.length = 0;
 	await bridge.run({line: 'nothing', caller: 'tester'});
 	assert.equal(events[0], 'open:nothing|tester');
@@ -778,12 +778,13 @@ test('with a section the echo, output and failure go to it and the tee stays qui
 	assert.equal(events.some(e => e.startsWith('tee:')), false);
 });
 
-test('without a section the echo and the failure line are teed with tones', async () => {
+test('without a section the echo and the failure line are teed with tones (the failure muted)', async () => {
 	const s = setup({commands: [say('hello', 'safe')]});
 	await run(s, 'hello');
 	assert.equal(s.tee[0]?.color, 'accent');
 	await run(s, 'nothing');
-	assert.equal(s.tee.at(-1)?.color, 'warn');
+	// The assistant's failed call is muted, not an alarm.
+	assert.equal(s.tee.at(-1)?.color, 'muted');
 });
 
 test('a section that cannot be opened falls back to the tee', async () => {

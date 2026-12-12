@@ -154,7 +154,7 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 					else open.end('failed', failedNote);
 				} catch {}
 			} else if (failedNote !== undefined) {
-				safeTee(`[${caller}] ${failedNote}`, 'warn');
+				safeTee(`[${caller}] ${failedNote}`, 'muted');
 			}
 			if (running) {
 				running = false;
@@ -357,7 +357,8 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 			}
 			if (failure) {
 				const shown = failure.map((text, i) => (i === 0 ? `Error: ${text}` : `  ${text}`));
-				for (const text of shown) safeTee(text, 'error');
+				// Muted, not red: the assistant's wrong call is its to fix, and red reads to the user as something broken.
+				for (const text of shown) safeTee(text, 'muted');
 				capture(shown.join('\n'));
 				capturing = false;
 				return finish('error', output.text(), failure[0], thrown);

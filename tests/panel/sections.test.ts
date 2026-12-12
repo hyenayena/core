@@ -113,7 +113,7 @@ test('expandAll opens everything; toggleFold flips one section on its effective 
 	assert.equal(plain(toggleFold(s, 1, true), 40, {expandAll: true}).some(r => r.includes('out-one')), false);
 });
 
-test('marks: the prompt for every caller (an assistant is named on the right), a cross when failed; the failed note is an error row', () => {
+test('marks: the prompt for every caller (an assistant is named on the right), a cross when failed, with the failed note under it', () => {
 	assert.match(plain(beginSection([], {id: 2, echo: 'mine'}, 0))[0]!, /^❯ mine/);
 	assert.match(sectionRows(beginSection([], {id: 3, echo: 'its', caller: 'bot'}, 0), rowsOf, {width: 30, depth: 'none', ascii: true})[0]!.text, /^> its/);
 	let s = beginSection([], {id: 1, echo: 'run', caller: 'bot'}, 0);
@@ -126,7 +126,7 @@ test('marks: the prompt for every caller (an assistant is named on the right), a
 	const rows = plain(s);
 	assert.match(rows[0]!, /^✗ run\s+bot$/);
 	assert.equal(rows.includes('  run: error (boom)'), true);
-	const ascii = sectionRows(s, rowsOf, {width: 30, depth: 'none', ascii: true}).map(r => r.text);
+	const ascii = sectionRows(s, rowsOf, {width: 30, depth: 'none', ascii: true}).map(r => stripStyles(r.text));
 	assert.match(ascii[0]!, /^x run/);
 });
 
@@ -153,4 +153,18 @@ test('styled colours are in the rows and every row fits the width', () => {
 	assert.equal(rows.some(r => r.text.includes(ESC)), true);
 	assert.equal(rows.filter(r => r.header).length, 1);
 	assert.equal(new Set(rows.map(r => r.key)).size, rows.length, 'row keys are unique');
+});
+
+test('a failed run of the assistant (a caller) is muted; the user\'s own stays red', async () => {
+	const {toneSgr} = await import('../../src/kit/theme.js');
+	const failed = (caller?: string) => {
+		let s = beginSection([], {id: 1, echo: 'dev test', ...(caller !== undefined && {caller})}, 0);
+		s = endSection(s, 1, 'failed', 10, 'dev: error (no such suite)');
+		return sectionRows(s, rowsOf, {width: 60, depth: 'truecolor', now: 0}).map(r => r.text).join('\n');
+	};
+	const red = toneSgr('error', 'truecolor');
+	const grey = toneSgr('muted', 'truecolor');
+	assert.ok(failed().includes(red));
+	assert.ok(!failed('claude').includes(red));
+	assert.ok(failed('claude').includes(grey));
 });
