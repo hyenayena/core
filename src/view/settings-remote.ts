@@ -5,7 +5,7 @@ export type RemoteSetting = {
 	key: string;
 	label: string;
 	description?: string;
-	options: {value: string; label: string; description?: string}[];
+	options: {value: string; label: string; description?: string; details?: readonly string[]}[];
 	inline?: {row: string; label?: string; section?: string};
 	readOnly?: string;
 	value?: string;

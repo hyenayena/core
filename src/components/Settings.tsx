@@ -24,13 +24,15 @@ type Line =
 	| {kind: 'section'; key: string; text: string}
 	| {kind: 'inline'; key: string; label: string; section?: string; fields: Field[]}
 	| {kind: 'option'; key: string; text: string; detail: string; at: number; chosen: boolean; readOnly: boolean}
+	| {kind: 'point'; key: string; text: string}
 	| {kind: 'action'; key: string; text: string; detail: string; at: number};
 
 const clean = (text: unknown) => sanitizeText(text, TEXT_MAX);
+const MAX_POINTS = 8;
 
 const message = (error: unknown) => clean(error instanceof Error ? error.message : String(error)) || 'unknown error';
 
-function layoutOf(tab: SettingsTab | undefined, value: (setting: Setting) => string | undefined): {options: Option[]; lines: Line[]} {
+function layoutOf(tab: SettingsTab | undefined, value: (setting: Setting) => string | undefined, cursor = -1): {options: Option[]; lines: Line[]} {
 	const options: Option[] = [];
 	const lines: Line[] = [];
 	for (const action of tab?.actions ?? []) {
@@ -70,6 +72,12 @@ function layoutOf(tab: SettingsTab | undefined, value: (setting: Setting) => str
 				chosen: option.value === current,
 				readOnly: Boolean(setting.readOnly),
 			});
+			// The selected option's points, under it.
+			if (options.length === cursor) {
+				(option.details ?? []).slice(0, MAX_POINTS).forEach((point, n) => {
+					lines.push({kind: 'point', key: `p:${setting.key}:${index}:${n}`, text: clean(point)});
+				});
+			}
 			options.push({setting, index});
 		});
 	}
@@ -133,7 +141,7 @@ export default function Settings({tabs: initial, control, reload}: {tabs: Settin
 	const current = tabs[tab];
 	const valueKey = (setting: Setting) => `${tab}:${setting.key}`;
 	const valueOf = (setting: Setting) => values[valueKey(setting)];
-	const {options, lines} = layoutOf(current, valueOf);
+	const {options, lines} = layoutOf(current, valueOf, cursor);
 
 	const closeOpened = (id: number, error?: Error) => {
 		if (!alive.current) return;
@@ -255,12 +263,15 @@ export default function Settings({tabs: initial, control, reload}: {tabs: Settin
 		0,
 		lines.findIndex(l => ((l.kind === 'option' || l.kind === 'action') && l.at === cursor) || (l.kind === 'inline' && l.fields.some(f => f.at === cursor))),
 	);
+	// The selected option's points stay in view with it.
+	let focusEnd = focusLine;
+	while (lines[focusEnd + 1]?.kind === 'point') focusEnd++;
 	let labelLine = focusLine;
 	while (labelLine > 0 && lines[labelLine]?.kind !== 'label' && lines[labelLine]?.kind !== 'section') labelLine--;
 	const segments = inlineSegments(lines, valueOf, cursor, width);
 	const hint = options[cursor] && 'cycle' in options[cursor] ? SETTINGS_INLINE_HINT : SETTINGS_HINT;
 	const budget = Math.max(1, height - 2 - (status ? 1 : 0));
-	const start = windowStart(lines.length, budget, focusLine, labelLine);
+	const start = windowStart(lines.length, budget, Math.min(focusEnd, focusLine + budget - 1), labelLine);
 	const visible = lines.slice(start, start + budget);
 	const more = lines.length > budget ? ` · ${start + visible.length}/${lines.length}` : '';
 
@@ -283,6 +294,14 @@ export default function Settings({tabs: initial, control, reload}: {tabs: Settin
 						line.key,
 						<Text bold wrap="truncate-end">
 							{fit(line.text)}
+						</Text>,
+					);
+				}
+				if (line.kind === 'point') {
+					return row(
+						line.key,
+						<Text dimColor wrap="truncate-end">
+							{fit(`      · ${line.text}`)}
 						</Text>,
 					);
 				}
