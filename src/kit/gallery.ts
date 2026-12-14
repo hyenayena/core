@@ -48,6 +48,14 @@ export function registerGallerySection(section: GallerySection): boolean {
 	}
 }
 
+/** Takes out a section a module registered (its reload); built-in sections stay. */
+export function removeGallerySection(name: string): boolean {
+	const at = added.findIndex(s => s.name === name);
+	if (at < 0) return false;
+	added.splice(at, 1);
+	return true;
+}
+
 export const gallerySections = (): readonly GallerySection[] => [...builtin, ...added];
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));

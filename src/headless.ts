@@ -28,7 +28,15 @@ const headless: HeadlessMain = async (yena, request) => {
 	if (request.serve) {
 		// A yena app's settings: every tab but Appearance (the app's own).
 		yena.registerUi?.(settingsCalls(() => settingsTabs(registry.commands.filter(c => c.name !== 'settings'))));
-		return serve({registry, catalog, log: yena.log, listen: request.serve.listen, ...(request.serve.lines && {lines: request.serve.lines}), ...(request.serve.catalog && {exposeCatalog: request.serve.catalog})});
+		return serve({
+			registry,
+			catalog,
+			log: yena.log,
+			listen: request.serve.listen,
+			...(request.serve.lines && {lines: request.serve.lines}),
+			...(request.serve.catalog && {exposeCatalog: request.serve.catalog}),
+			...(request.serve.swap && {swap: request.serve.swap}),
+		});
 	}
 
 	const resolved = resolveLine(joinWords(request.args), registry, catalog);

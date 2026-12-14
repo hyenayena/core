@@ -1,4 +1,4 @@
-import type {Command, CommandContext, LineRunner, Logger, ServiceHandler, StyledBlock, UiCatalogProvider} from '../../../src/api.js';
+import type {Command, CommandContext, CommandSwap, LineRunner, Logger, ServiceHandler, StyledBlock, UiCatalogProvider} from '../../../src/api.js';
 import {createCommandBridge} from './agent/bridge.js';
 import {isServiceCommand, type Registry} from './commands.js';
 import {errorLogFields} from './error-lines.js';
@@ -18,6 +18,8 @@ export type ServeDeps = {
 	lines?: (runner: LineRunner) => void;
 	/** The host's ui link asks for the catalogue (help and completion in the yena app). */
 	exposeCatalog?: (provider: UiCatalogProvider) => void;
+	/** The host reloads modules: their old commands leave the registry and the new ones are started like at the start. */
+	swap?: (swap: CommandSwap) => void;
 	// Where the service's own output goes (its log on stdout: ./yena logs).
 	write?: (line: string) => void;
 };
@@ -44,18 +46,24 @@ export async function serve(deps: ServeDeps): Promise<void> {
 	});
 	const base: CommandContext = {print, printStyled, clear() {}, exit() {}, commandBridge: bridge};
 
-	for (const command of registry.commands) {
-		let name = 'unknown';
-		try {
-			if (!isServiceCommand(command) || command.autostart !== true || typeof command.run !== 'function') continue;
-			name = String(command.name);
-			await command.run([], base);
-			log.info('service command started', {command: name});
-		} catch (error) {
-			log.warn('service command failed to start', {command: name, ...errorLogFields(error)});
-			print(`Warning: ${name} did not start: ${error instanceof Error ? error.message : String(error)}`);
+	const autostart = async (commands: readonly Command[]): Promise<void> => {
+		for (const command of commands) {
+			let name = 'unknown';
+			try {
+				if (!isServiceCommand(command) || command.autostart !== true || typeof command.run !== 'function') continue;
+				name = String(command.name);
+				await command.run([], base);
+				log.info('service command started', {command: name});
+			} catch (error) {
+				log.warn('service command failed to start', {command: name, ...errorLogFields(error)});
+				print(`Warning: ${name} did not start: ${error instanceof Error ? error.message : String(error)}`);
+			}
 		}
-	}
+	};
+	await autostart(registry.commands);
+	deps.swap?.(async (removed, added) => {
+		await autostart(registry.replace(removed, added));
+	});
 
 	deps.listen(async (run, io) => {
 		const command: Command | undefined = registry.find(run.name);

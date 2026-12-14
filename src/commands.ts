@@ -124,6 +124,11 @@ function appearanceTab(): SettingsTab {
 export type Registry = {
 	commands: Command[];
 	find: (name: string) => Command | undefined;
+	/**
+	 * A module reload: `removed` leave the list and `added` (the extra commands of the reloaded modules) take the place
+	 * of the first one removed, or go where the extra commands end. Returns the commands as they went in.
+	 */
+	replace: (removed: readonly Command[], added: readonly Command[]) => Command[];
 };
 
 function printHelp(catalog: Catalog, path: readonly string[], ctx: CommandContext): void {
@@ -166,7 +171,14 @@ export function createRegistry(
 	options: {transfer?: TransferDeps; reload?: () => void; events?: EventBus; service?: ServiceClient} = {},
 ): Registry {
 	const client = options.service;
-	if (client) extra = extra.map(c => (isServiceCommand(c) ? viaService(c, client, log) : c));
+	const fromHost = (c: Command): Command => (client && isServiceCommand(c) ? viaService(c, client, log) : c);
+	// The wrapped command each of the host's stands for, so a reload finds what to take out.
+	const shown = new Map<Command, Command>();
+	extra = extra.map(c => {
+		const w = fromHost(c);
+		shown.set(c, w);
+		return w;
+	});
 	const commands: Command[] = [
 		{
 			name: 'help',
@@ -265,8 +277,26 @@ export function createRegistry(
 		return w;
 	};
 
+	// The first command after the extra ones: where a reload puts commands that replace none.
+	const tail = commands[commands.indexOf(extra[extra.length - 1] ?? commands[2]!) + 1];
+
 	return {
 		commands,
+		replace: (removed, added) => {
+			const gone = new Set(removed.map(c => shown.get(c) ?? c));
+			for (const c of removed) shown.delete(c);
+			const first = commands.findIndex(c => gone.has(c));
+			const kept = commands.filter(c => !gone.has(c));
+			const next = added.map(c => {
+				const w = fromHost(c);
+				shown.set(c, w);
+				return w;
+			});
+			const anchor = first >= 0 ? kept.indexOf(commands.slice(first).find(c => !gone.has(c)) as Command) : kept.indexOf(tail as Command);
+			const at = anchor < 0 ? kept.length : anchor;
+			commands.splice(0, commands.length, ...kept.slice(0, at), ...next, ...kept.slice(at));
+			return next;
+		},
 		find: name => {
 			for (const c of commands) {
 				try {

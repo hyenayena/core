@@ -86,7 +86,7 @@ async function captureRejections(body: () => Promise<void>): Promise<unknown[]> 
 
 test('a throw from registry.find leaves a cross section, no spinner, and still rethrows', async () => {
 	const base = createRegistry([hello, chat]);
-	const registry = {commands: base.commands, find: (name: string) => {
+	const registry = {commands: base.commands, replace: base.replace, find: (name: string) => {
 		if (name === 'hello') throw new Error('lookup exploded');
 		return base.find(name);
 	}};

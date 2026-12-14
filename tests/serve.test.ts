@@ -122,3 +122,27 @@ test('the service runs any console line a ui sends, as the user, and refuses a b
 	await assert.rejects(runner('', io), /empty/);
 	await assert.rejects(runner('chatty \u0007', io), /control or formatting/);
 });
+
+test('a reload swap puts the new commands where the old stood and starts a new service command', async () => {
+	const {serve} = await import('../src/serve.js');
+	const calls: string[] = [];
+	const plain = (name: string): Command => ({name, description: name, run: () => void calls.push(name)});
+	const oldWeb = serviceCommand('web', calls);
+	const registry = createRegistry([plain('a'), oldWeb, plain('b')], log);
+	let swap: ((removed: readonly Command[], added: readonly Command[]) => Promise<void>) | undefined;
+	await serve({registry, catalog: () => ({commands: [], byName: new Map()}), log, listen() {}, write() {}, swap: s => void (swap = s)});
+	assert.deepEqual(calls, ['web:']);
+	const newWeb = serviceCommand('web', calls);
+	await swap!([oldWeb], [newWeb, plain('c')]);
+	const names = registry.commands.map(c => c.name);
+	assert.deepEqual(names.slice(names.indexOf('a'), names.indexOf('b') + 1), ['a', 'web', 'c', 'b']);
+	assert.equal(registry.find('web')?.subcommands, newWeb.subcommands);
+	assert.deepEqual(calls, ['web:', 'web:'], 'the new web started');
+	// Commands that replace none go where the extra ones end.
+	const d = plain('d');
+	await swap!([], [d]);
+	const after = registry.commands.map(c => c.name);
+	assert.equal(after[after.indexOf('b') + 1], 'd');
+	await swap!([d], []);
+	assert.equal(registry.find('d'), undefined);
+});

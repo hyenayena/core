@@ -207,6 +207,7 @@ export {
 } from './layout.js';
 export {
 	registerGallerySection,
+	removeGallerySection,
 	gallerySections,
 	type GallerySection,
 	type GalleryRenderer,
