@@ -47,7 +47,9 @@ export function ListPicker({title, empty, action, items, scrub = identity, onPic
 
 	const clean = (s: string) => sanitizeText(scrub(s), 200);
 	const width = Math.max(1, columns - 1);
-	const budget = Math.max(1, rows - 2);
+	// The whole question is read before it is answered: a long title takes more rows, two stay for the items.
+	const titleRows = hangingRows('', sanitizeText(items.length === 0 ? empty : title, 1000), width).slice(0, Math.max(1, rows - 3));
+	const budget = Math.max(1, rows - 1 - titleRows.length);
 	const at = items[cursor];
 	const selectedRows = at
 		? hangingRows('› ', `${clean(at.label)}${at.meta ? ` · ${clean(at.meta)}` : ''}`, width).slice(0, budget)
@@ -58,10 +60,12 @@ export function ListPicker({title, empty, action, items, scrub = identity, onPic
 
 	return (
 		<Box flexDirection="column">
-			<Box flexShrink={0}>
-				<Text bold wrap="truncate-end">
-					{truncateCells(items.length === 0 ? empty : title, width)}
-				</Text>
+			<Box flexDirection="column" flexShrink={0}>
+				{titleRows.map((text, r) => (
+					<Text key={r} bold wrap="truncate-end">
+						{text}
+					</Text>
+				))}
 			</Box>
 			{visible.map((item, i) => {
 				const selected = start + i === cursor;

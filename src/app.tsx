@@ -490,6 +490,9 @@ export default function App({
 		},
 	});
 
+	// A question of a line typed in the main view: the focus goes back there once it is answered.
+	const focusBack = useRef<number | undefined>(undefined);
+
 	const settle = (target: MountTarget, id: number, error?: Error) => {
 		const current = pending.current[target];
 		if (!current || current.id !== id) return;
@@ -504,6 +507,11 @@ export default function App({
 			setFocus('panel');
 		} else {
 			setPanelView(null);
+			if (focusBack.current === id) {
+				focusBack.current = undefined;
+				setFocus('main');
+				live.current = {...live.current, active: 'main'};
+			}
 			const info = activityMounts.current.get(id);
 			activityMounts.current.delete(id);
 			agentView = info?.agent === true;
@@ -853,6 +861,7 @@ export default function App({
 					setFocus('main');
 				} else {
 					setPanelView({id, element});
+					if (pending.current.main && live.current.active === 'main') focusBack.current = id;
 					setFocus('panel');
 				}
 			});
@@ -989,7 +998,8 @@ export default function App({
 
 		let command: Command | undefined;
 		try {
-			command = registry.find(name);
+			// "/clan start", as the chat takes it.
+			command = registry.find(name) ?? (name.startsWith('/') ? registry.find(name.slice(1)) : undefined);
 		} catch (error) {
 			return failUnexpected(error);
 		}

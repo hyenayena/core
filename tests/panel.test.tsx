@@ -6,6 +6,7 @@ import App, {WELCOME_HOLD_MS, panelGeometry, titleColumns} from '../src/app.js';
 import {windowStart} from '../src/kit/window.js';
 import {createRegistry} from '../src/commands.js';
 import {createFakeStdout, mountHarness} from './testkit.js';
+import {ListPicker} from '../src/kit/ListPicker.js';
 import {useViewHost} from '../src/view/use-view-host.js';
 import {stringCells} from '../src/hints/width.js';
 import {stripStyles} from '../src/transcript/wrap.js';
@@ -832,5 +833,53 @@ test('the narrow swap is instant', async () => {
 	await h.settle(15);
 	assert.match(h.lastFrame(), /Console/);
 	assert.doesNotMatch(h.lastFrame(), /CHAT\[/);
+	h.unmount();
+});
+
+test('a question of a line typed in the chat is shown whole; once answered the focus is back in the chat', async () => {
+	const answers: string[] = [];
+	const asks: Command = {
+		name: 'asks',
+		description: 'asks',
+		run: async (_a, ctx) => {
+			for (const title of ['Give this task to Skeptic? It writes no project files. Task: Fix the parser of the console', 'Sure?']) {
+				await ctx.mount!(c => <ListPicker title={title} empty="" action="Answer" items={[{id: 'yes', label: 'Yes'}, {id: 'no', label: 'No'}]} onPick={id => void answers.push(id)} close={c.close} host={c.host!} />, {target: 'panel'});
+			}
+		},
+	};
+	const {h, type, control} = setup([asks]);
+	await h.settle(60);
+	const host = control().host as unknown as {runLine(l: string): boolean};
+	assert.equal(host.runLine('asks'), true);
+	await h.settle(100);
+	const frame = stripStyles(h.lastFrame());
+	assert.match(frame, /CHAT\[\] idle/);
+	for (const word of ['Skeptic?', 'project files.', 'console', 'Yes', 'No']) assert.ok(frame.includes(word), word);
+	await type(ENTER);
+	assert.match(h.lastFrame(), /CHAT\[\] idle/, 'the second question has the focus');
+	await type(ENTER);
+	assert.deepEqual(answers, ['yes', 'yes']);
+	assert.match(h.lastFrame(), /CHAT\[\] focused/);
+	h.unmount();
+});
+
+test('the console takes a command with a slash too, and keeps the focus after a question of its own line', async () => {
+	let ran = 0;
+	const asks: Command = {
+		name: 'asks',
+		description: 'asks',
+		run: async (_a, ctx) => {
+			ran++;
+			await ctx.mount!(c => <ListPicker title="Sure?" empty="" action="Answer" items={[{id: 'yes', label: 'Yes'}]} onPick={() => {}} close={c.close} host={c.host!} />, {target: 'panel'});
+		},
+	};
+	const {h, type} = setup([asks]);
+	await h.settle(60);
+	await type('\x14');
+	await type('/asks');
+	await type(ENTER);
+	assert.equal(ran, 1);
+	await type(ENTER);
+	assert.match(h.lastFrame(), /CHAT\[\] idle/);
 	h.unmount();
 });
