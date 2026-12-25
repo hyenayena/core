@@ -88,7 +88,7 @@ Everything below is exported from `kit/text.ts` unless it says otherwise. More d
 - **`GLYPHS`** maps a name to `{char, ascii?}`; `ui gallery glyphs` shows them all.
   - general: bullet, ellipsis, marker, arrow, check, cross, warning, gear, rules, corners, tee, bar;
   - text and files: fold `⋯`, minus `−`, `wrap` ↪ (ASCII `>`, a continued code row), `fileCode`, `fileDoc`, `fileData`, `fileShell`, `fileOther`;
-  - tool families: `toolRead` ▤, `toolSearch` ⌕, `toolEdit` ✎, `toolShell` $, `toolWeb` ⊕, `toolAgent` ✦, `toolTask` ☰, `toolOther` ◦;
+  - tool families: `toolRead` ▤, `toolSearch` ⌕, `toolEdit` ✎, `toolShell` $, `toolWeb` ⊕, `toolAgent` ✦, `toolTask` ≣, `toolOther` ◦;
   - status: `meterOn` ▰ (ASCII `#`), `meterOff` ▱ (`-`), `branch` ⎇ (`@`), `todo` ○ (`o`), `shell` `!`.
 - **`glyph(name, {ascii})`** picks one. `asciiGlyphs(env)` says when to use ASCII: `TERM` linux or dumb, or a set `LC_ALL`/`LC_CTYPE`/`LANG` without UTF-8. An unset locale means Unicode.
 - **Spinners:** `spinnerFrames({ascii, style})`, `spinnerFrame(tick, {ascii, style})`; `SPINNER` has `frames`, `ascii` and `intervalMs`.

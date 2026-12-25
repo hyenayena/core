@@ -44,6 +44,30 @@ export function sliceStyledCells(text: string, from: number, to: number): string
 	return styled ? out + RESET : out;
 }
 
+const TAB_CELLS = 8;
+
+/** Tabs as spaces up to the next stop: a tab counts no cells when a row is wrapped, but takes them on the screen. */
+export function expandTabs(text: string): string {
+	return text
+		.split('\n')
+		.map(line => {
+			if (!line.includes('\t')) return line;
+			let out = '';
+			let cells = 0;
+			for (const [i, part] of line.split('\t').entries()) {
+				if (i > 0) {
+					const gap = TAB_CELLS - (cells % TAB_CELLS);
+					out += ' '.repeat(gap);
+					cells += gap;
+				}
+				out += part;
+				cells += styledCells(part);
+			}
+			return out;
+		})
+		.join('\n');
+}
+
 type Piece = {s: string; w: number; space: boolean; sgr: boolean};
 
 function applySgr(active: string[], seq: string): string[] {

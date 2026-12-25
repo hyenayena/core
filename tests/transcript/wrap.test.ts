@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {wrapRows} from '../../src/transcript/wrap.js';
+import {expandTabs, wrapRows} from '../../src/transcript/wrap.js';
 import {stringCells} from '../../src/hints/width.js';
 
 const ESC = String.fromCharCode(27);
@@ -98,4 +98,10 @@ test('no row is wider than the width and no row contains a newline', () => {
 			assert.ok(cells <= width || (cells === 2 && width === 1), `${JSON.stringify(row)} at ${width}`);
 		}
 	}
+});
+
+test('tabs become spaces up to the next stop, colours aside', () => {
+	assert.equal(expandTabs('a\tb'), 'a       b');
+	assert.equal(expandTabs('\u001b[31mab\u001b[0m\tc\n\td'), '\u001b[31mab\u001b[0m      c\n        d');
+	assert.equal(expandTabs('none'), 'none');
 });

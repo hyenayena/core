@@ -42,6 +42,7 @@ These came later or are not part of the host contract. **Feature-detect them** a
 | Member | What it does | Type in |
 |---|---|---|
 | `setHeader(element \| null)` | A fixed region above the transcript, below | |
+| `setTail(rows)` | The live end of the transcript, e.g. a streaming answer: rows no wider than `columns() - 1`, replaced by each call, `[]` takes them away. Call it in the same step as the `print` that replaces them | `src/view/tail.ts` |
 | `runLine(line)` | Starts a console line as if typed there, opening the side console. Returns false and runs nothing when the first word is not a command | `src/view/view-commands.ts` |
 | `listCommands()` | Sanitised `{name, description, usage?, subcommands}` for hints, `subcommands` with `aliases`, nested as in the console catalog | `src/view/view-commands.ts` |
 | `subscribeMouse(listener)` | Mouse events, below | `src/mouse/view-mouse.ts` |

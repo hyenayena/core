@@ -5,6 +5,7 @@ How core's screen behaves. For views of your own see [views.md](views.md). Back 
 ## Rendering
 
 - **Alternate screen.** `src/main.tsx` renders full screen; the terminal's own screen and scrollback come back on exit.
+- **Rows stay in their places.** Ink writes through `createScreen` (`src/view/screen.ts`): line wrap is off while the full screen shows, and an emoji of several characters (`⚠️`, a family, a skin tone) goes out as its first character with spaces up to the counted width, because terminals disagree on its width (macOS Terminal: 1, 8 and 4 cells).
 - **Incremental.** It uses Ink's `incrementalRendering`: a frame rewrites only the rows that changed. Rewriting the whole screen on every change flickers in terminals that ignore synchronized output (macOS Terminal).
 - **No `<Static>`.** `App` keeps the printed lines itself (the last 5000) and draws them as a transcript above the main view or the console prompt, clipped at the top.
 - **Window title.** At startup the terminal window or tab title becomes `yena` (OSC 0, only when stdout is a TTY; `src/view/title.ts`).
@@ -69,6 +70,7 @@ Console commands print into the panel while a main view is shown, into the scrol
 - **The keys go to the transcript** unless the side console has the input.
 - **Hint row while scrolled up:** `↓ N new rows · click or End`, or `↓ N rows below · click or End` when nothing arrived since (`src/transcript/scroll-hint.ts`).
 - **What you read stays in place.** The transcript scrolls by screen rows, not printed lines: `src/transcript/wrap.ts` wraps every line to the width (colours carried across rows), `src/transcript/scroll.ts` anchors the position to the line at the bottom. New output, trimming and resizing do not move it.
+- **The live end scrolls too.** Rows a main view is still changing (the chat's streaming answer, `host.setTail`) are the transcript's last line, so nothing of them stays on the screen when you scroll up (`src/transcript/tail.ts`).
 
 ## Mouse
 

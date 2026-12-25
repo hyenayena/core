@@ -1,7 +1,7 @@
 import type {PrintAction, RenderedPrint} from '../../../../src/api.js';
 import type {ThemeTone} from '../kit/theme.js';
 import {cleanActions} from './actions.js';
-import {wrapRows} from './wrap.js';
+import {expandTabs, wrapRows} from './wrap.js';
 
 export type Line = {
 	id: number;
@@ -9,6 +9,8 @@ export type Line = {
 	tone?: ThemeTone | undefined;
 	actions?: readonly PrintAction[] | undefined;
 	render?: ((width: number) => string | RenderedPrint) | undefined;
+	/** `text` already wrapped to this width. */
+	wrapped?: {width: number; rows: string[]} | undefined;
 };
 
 type Layout = {text: string; actions?: readonly PrintAction[] | undefined};
@@ -16,12 +18,12 @@ type Layout = {text: string; actions?: readonly PrintAction[] | undefined};
 const layouts = new WeakMap<Line, {width: number; layout: Layout}>();
 
 export function renderedLine(line: Line, width: number): Layout {
-	if (!line.render) return line;
+	if (!line.render && !line.text.includes('\t')) return line;
 	const hit = layouts.get(line);
 	if (hit && hit.width === width) return hit.layout;
 	let layout: Layout = line;
 	try {
-		const out: unknown = line.render(width);
+		const out: unknown = line.render ? line.render(width) : line.text;
 		if (typeof out === 'string') layout = {text: out, actions: line.actions};
 		else if (typeof out === 'object' && out !== null && typeof (out as RenderedPrint).text === 'string') {
 			layout = {text: (out as RenderedPrint).text, actions: cleanActions((out as RenderedPrint).actions)};
@@ -29,6 +31,7 @@ export function renderedLine(line: Line, width: number): Layout {
 	} catch {
 		layout = line;
 	}
+	if (layout.text.includes('\t')) layout = {text: expandTabs(layout.text), actions: layout.actions};
 	layouts.set(line, {width, layout});
 	return layout;
 }
@@ -46,6 +49,7 @@ type Position = {i: number; h: number};
 export function createRowCache(): RowsOf {
 	const cache = new WeakMap<Line, {width: number; rows: string[]}>();
 	return (line, width) => {
+		if (line.wrapped?.width === width) return line.wrapped.rows;
 		const hit = cache.get(line);
 		if (hit && hit.width === width) return hit.rows;
 		const rows = wrapRows(lineText(line, width), width);
@@ -73,7 +77,7 @@ function indexOf(lines: Line[], id: number): number {
 	return -1;
 }
 
-function effectiveHidden(anchor: Anchor, rowsNow: number): number {
+export function effectiveHidden(anchor: Anchor, rowsNow: number): number {
 	const h = anchor.of === rowsNow || anchor.of <= 0 ? anchor.hidden : Math.round((anchor.hidden * rowsNow) / anchor.of);
 	return Math.max(0, Math.min(rowsNow - 1, Number.isFinite(h) ? h : 0));
 }

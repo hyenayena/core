@@ -65,6 +65,8 @@ import {areaAt, inside, toLocal, wheelDelta, type Rect} from './mouse/hit.js';
 import type {MouseInputEvent} from './mouse/sgr.js';
 import type {ViewMouseEvent, ViewMouseHost} from './mouse/view-mouse.js';
 import type {ViewHeaderHost} from './view/header.js';
+import type {ViewTailHost} from './view/tail.js';
+import {followTail, TAIL_ID, tailLine} from './transcript/tail.js';
 import {createRowCache, normalizeAnchor, renderedLine, sameAnchor, scrollAnchor, visibleWindow, type Anchor, type VisibleRow} from './transcript/scroll.js';
 import {
 	createLayoutCache,
@@ -79,7 +81,7 @@ import {
 	type Span,
 } from './transcript/selection.js';
 
-type Line = {id: number; text: string; tone?: ThemeTone; welcome?: boolean; alert?: boolean; banner?: boolean; actions?: readonly PrintAction[]; render?: (width: number) => string | RenderedPrint};
+type Line = {id: number; text: string; tone?: ThemeTone; welcome?: boolean; alert?: boolean; banner?: boolean; actions?: readonly PrintAction[]; render?: (width: number) => string | RenderedPrint; wrapped?: {width: number; rows: string[]} | undefined};
 
 type Pending = {id: number; resolve: () => void; reject: (error: Error) => void};
 
@@ -233,6 +235,7 @@ export default function App({
 		...alertLines(alerts).map(l => ({id: nextId++, ...l, alert: true})),
 	]);
 	const [sections, setSections] = useState<PanelSection[]>([]);
+	const [tail, setTail] = useState<Line | null>(null);
 	const [expandAll, setExpandAll] = useState(false);
 	const expandAllRef = useRef(expandAll);
 	expandAllRef.current = expandAll;
@@ -417,7 +420,7 @@ export default function App({
 		for (const l of [...mouseListeners.current[target]]) if (l.mountId === mountId) mouseListeners.current[target].delete(l);
 	};
 
-	const makeHost = (target: MountTarget, mountId: number): ViewHost & ViewMouseHost & ViewCommandHost & ViewHeaderHost => ({
+	const makeHost = (target: MountTarget, mountId: number): ViewHost & ViewMouseHost & ViewCommandHost & ViewHeaderHost & ViewTailHost => ({
 		runLine: line => {
 			if (typeof line !== 'string' || line.length > RUN_LINE_MAX || /[\p{Cc}\p{Cf}]/u.test(line)) return false;
 			let parsed: ReturnType<typeof parseLine>;
@@ -480,6 +483,11 @@ export default function App({
 			if (target !== 'main' || pending.current.main?.id !== mountId) return;
 			setMainHeader(element === null || element === undefined || element === false ? undefined : {id: mountId, element});
 		},
+		setTail: rows => {
+			if (target !== 'main' || pending.current.main?.id !== mountId || !Array.isArray(rows)) return;
+			const next = tailLine(rows.map(String), widthRef.current) as Line | null;
+			setTail(prev => (prev?.text === next?.text && prev?.wrapped?.width === next?.wrapped?.width ? prev : next));
+		},
 	});
 
 	const settle = (target: MountTarget, id: number, error?: Error) => {
@@ -492,6 +500,7 @@ export default function App({
 			setMain(null);
 			setMainTitle(undefined);
 			setMainHeader(undefined);
+			setTail(null);
 			setFocus('panel');
 		} else {
 			setPanelView(null);
@@ -519,7 +528,8 @@ export default function App({
 		[],
 	);
 
-	const [anchor, setAnchor] = useState<Anchor | null>(null);
+	const [heldAnchor, setAnchor] = useState<Anchor | null>(null);
+	let anchor = heldAnchor;
 	const anchorRef = useRef<Anchor | null>(null);
 	anchorRef.current = anchor;
 	const sinceRef = useRef<number | undefined>(undefined);
@@ -577,12 +587,22 @@ export default function App({
 		dragRef.current = null;
 		setSelection(null);
 	};
-	const linesRef = useRef(lines);
-	linesRef.current = lines;
+	// The live end of the main view (a streaming answer) scrolls with the printed lines, as their last one.
+	const shownLines = useMemo(() => (tail ? [...lines, tail] : lines), [lines, tail]);
+	const linesRef = useRef(shownLines);
+	linesRef.current = shownLines;
 	const widthRef = useRef(Math.max(1, columns - 1));
 	const shownWidth = side ? geo.mainColumns : columns;
 	if (shownWidth > 0) widthRef.current = Math.max(1, shownWidth - 1);
 	const width = widthRef.current;
+	const seenTail = useRef<{line: Line | null; lastId: number}>({line: null, lastId: -1});
+	if (seenTail.current.line !== tail && seenTail.current.line && anchor?.id === TAIL_ID) {
+		const {line, lastId} = seenTail.current;
+		anchor = followTail(line, anchor, tail, lines.filter(l => l.id > lastId), rowCache, width);
+		anchorRef.current = anchor;
+		setAnchor(anchor);
+	}
+	seenTail.current = {line: tail, lastId: lines.at(-1)?.id ?? -1};
 	const transcriptBoxRef = useRef<DOMElement>(null);
 	const viewportHeight = () => {
 		const height = transcriptBoxRef.current ? measureElement(transcriptBoxRef.current).height : 0;
@@ -671,9 +691,9 @@ export default function App({
 		store.by(-left);
 	};
 	useEffect(() => {
-		const next = normalizeAnchor(lines, anchor, rowCache, width, anchoredViewport());
+		const next = normalizeAnchor(shownLines, anchor, rowCache, width, anchoredViewport());
 		if (!sameAnchor(next, anchor)) setAnchor(next);
-	}, [lines, width, anchor, rows, main]);
+	}, [shownLines, width, anchor, rows, main]);
 	const [panelScroll, setPanelScroll] = useState(0);
 	const panelScrollRef = useRef(0);
 	panelScrollRef.current = panelScroll;
@@ -1316,14 +1336,18 @@ export default function App({
 
 	if (anchor === null) sinceRef.current = undefined;
 	else sinceRef.current ??= lines.at(-1)?.id;
-	const view = visibleWindow(lines, anchor, rowCache, width, rows, sinceRef.current);
+	const view = visibleWindow(shownLines, anchor, rowCache, width, rows, sinceRef.current);
 	hintShown.current = view.newer > 0;
 	newerRef.current = view.newer;
 	shownRowsRef.current = view.rows;
-	const marks = selection
+	const tailGone = !tail && (selection?.from.id === TAIL_ID || selection?.to.id === TAIL_ID);
+	useEffect(() => {
+		if (tailGone) clearSelection();
+	}, [tailGone]);
+	const marks = selection && !tailGone
 		? (row: VisibleRow) => {
 				if (row.id < selection.from.id || row.id > selection.to.id) return undefined;
-				const line = lines.find(x => x.id === row.id);
+				const line = shownLines.find(x => x.id === row.id);
 				return line ? rowCells(row, selection, layoutOf(line, width)) : undefined;
 			}
 		: undefined;

@@ -30,7 +30,7 @@ export const GLYPHS = Object.freeze({
 	toolShell: {char: '$', ascii: '$'},
 	toolWeb: {char: '⊕', ascii: '@'},
 	toolAgent: {char: '✦', ascii: '&'},
-	toolTask: {char: '☰', ascii: '#'},
+	toolTask: {char: '≣', ascii: '#'},
 	todo: {char: '○', ascii: 'o'},
 	toolOther: {char: '◦', ascii: '-'},
 	wrap: {char: '↪', ascii: '>'},

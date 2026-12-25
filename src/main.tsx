@@ -7,6 +7,7 @@ import {APP_TITLE, setTerminalTitle} from './view/title.js';
 import {loadPrefs} from './view/prefs.js';
 import {createInputProxy} from './mouse/input.js';
 import {createMouseTerminal} from './mouse/terminal.js';
+import {createScreen} from './view/screen.js';
 import {frameMetrics, startFrameMetrics} from './kit/frame-metrics.js';
 
 const main: ModuleMain = yena => {
@@ -24,6 +25,7 @@ const main: ModuleMain = yena => {
 	if (mouse) process.once('exit', () => mouse.shutdown());
 	render(<App registry={registry} log={yena.log} mouse={mouse} input={proxy} alerts={yena.alerts} events={yena.events} build={yena.build} />, {
 		...(proxy ? {stdin: proxy.stream as unknown as NodeJS.ReadStream} : {}),
+		stdout: createScreen(process.stdout),
 		exitOnCtrlC: false,
 		onRender: ({renderTime}: {renderTime: number}) => frameMetrics().render(renderTime),
 		alternateScreen: true,
