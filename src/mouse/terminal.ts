@@ -32,6 +32,7 @@ export function createMouseTerminal(
 			stdout.write(next ? MOUSE_ENABLE : MOUSE_DISABLE);
 			countRawWrite();
 		} catch {
+			// quiet: the terminal is gone
 		}
 	};
 

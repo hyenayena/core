@@ -101,7 +101,9 @@ async function writeFileOnce(file: string, content: Buffer): Promise<void> {
 		await handle.writeFile(content);
 		await handle.close();
 	} catch (error) {
+		// quiet: closed already, or the error below tells
 		await handle.close().catch(() => {});
+		// quiet: the error below tells
 		await unlink(file).catch(() => {});
 		throw error;
 	}

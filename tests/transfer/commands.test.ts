@@ -331,7 +331,7 @@ test('--yes applies once: targets, exported data only, backup dir, restart line'
 	assert.match(request.backupDir, /import-2026-11-16-10-00-30$/);
 	assert.equal(t.prompts.calls.includes('confirmApply'), false);
 	assert.match(text(t), /Backup of the replaced files: /);
-	assert.match(text(t), /Restart yena now \(exit, then start it again\)/);
+	assert.doesNotMatch(text(t), /[Rr]estart/, 'the host brings the modules in by itself');
 	assert.match(t.records.join('\n'), /import done/);
 });
 

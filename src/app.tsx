@@ -1,190 +1,49 @@
-import React, {useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react';
-import {Box, Text, measureElement, useApp, useInput, useStdout, type DOMElement} from 'ink';
+import React, {type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {Box, type DOMElement, measureElement, useApp, useInput, useStdout} from 'ink';
 import {useTerminalSize} from './kit/terminal-size.js';
-import {COLUMN_BREAKPOINTS} from './kit/layout.js';
 import Prompt from './components/Prompt.js';
 import MountBoundary from './components/MountBoundary.js';
 import TitleBar from './components/TitleBar.js';
 import ConsolePanel from './components/ConsolePanel.js';
 import Transcript from './components/Transcript.js';
-import type {
-	Command,
-	CommandBridge,
-	CommandContext,
-	EventBus,
-	FocusDirection,
-	Logger,
-	MountControl,
-	MountTarget,
-	PrintAction,
-	PrintOptions,
-	RenderedPrint,
-	StyledBlock,
-	UiElement,
-	ViewHost,
-	BuildInfo,
-} from '../../../src/api.js';
+import type {BuildInfo, CommandBridge, EventBus, Logger, MountControl, MountTarget, PrintOptions, UiElement} from '../../../src/api.js';
 import {noopLog} from './noop-log.js';
 import type {Registry} from './commands.js';
-import {withRunSource, type RunSource} from './run-source.js';
-import {buildCatalog, type CatalogSub} from './hints/catalog.js';
-import {sanitizeText} from './hints/sanitize.js';
-import {sliceStyledCells, styledCells} from './transcript/wrap.js';
-import {errorLines, errorLogFields, stackFrames} from './error-lines.js';
-import {LineError, parseLine} from './parse-line.js';
-import {createCommandBridge, type AgentViewHandle} from './agent/bridge.js';
-import {unknownCommandLines} from './hints/typo.js';
-import {asciiGlyphs, glyph} from './kit/glyphs.js';
-import {
-	ACTIVITY_TOPIC,
-	EMPTY_ACTIVITY,
-	applyActivity,
-	nextActivityChange,
-	readActivity,
-	visibleActivity,
-} from './kit/activity.js';
+import {buildCatalog} from './hints/catalog.js';
+import {createCommandBridge} from './agent/bridge.js';
+import {asciiGlyphs} from './kit/glyphs.js';
+import {ACTIVITY_TOPIC, applyActivity, EMPTY_ACTIVITY, nextActivityChange, readActivity, visibleActivity} from './kit/activity.js';
 import {colorDepth, type ThemeTone} from './kit/theme.js';
-import {formatBanner, type BannerNotes} from './kit/banner.js';
-import {appendEntries, beginSection, endSection, hasFolds, sectionRows, toggleFold, type PanelEntry, type PanelRow, type PanelSection } from './panel/sections.js';
+import type {BannerNotes} from './kit/banner.js';
+import {appendEntries, beginSection, endSection, hasFolds, type PanelEntry, type PanelSection, sectionRows} from './panel/sections.js';
 import {normalizeStyled, plainLines, renderStyled} from './kit/styled.js';
-import {focusMove, isConsoleToggle, isFoldToggle, isHostKey, isQuitLine, isShowCopied} from './view/keys.js';
-import type {ViewCommandHost, ViewCommandInfo} from './view/view-commands.js';
+import {focusMove, isConsoleToggle, isFoldToggle, isHostKey, isShowCopied} from './view/keys.js';
 import {ViewLayoutContext} from './view/use-view-host.js';
-import {copyToClipboard} from './view/clipboard.js';
-import {SHOW_COPIED_HINT, showPlain as plainTerminal} from './view/show-plain.js';
-import {actionAt, cleanActions} from './transcript/actions.js';
-import {runSuspended} from './view/suspend.js';
+import {showPlain as plainTerminal} from './view/show-plain.js';
+import {cleanActions} from './transcript/actions.js';
 import {frameMetrics} from './kit/frame-metrics.js';
 import {createPressFlash} from './kit/press-flash.js';
 import {createEasedSize, type EasedSize} from './kit/eased-size.js';
 import {createScrollEase, createWheelAccel, type ScrollEase} from './kit/scroll-ease.js';
 import {useEasedSize} from './kit/use-eased-size.js';
 import {usePressFlash} from './kit/use-press-flash.js';
-import {DEFAULT_PREFS, getPrefs, setPrefs, subscribePrefs} from './view/prefs.js';
-import {areaAt, inside, toLocal, wheelDelta, type Rect} from './mouse/hit.js';
+import {getPrefs, subscribePrefs} from './view/prefs.js';
 import type {MouseInputEvent} from './mouse/sgr.js';
-import type {ViewMouseEvent, ViewMouseHost} from './mouse/view-mouse.js';
-import type {ViewHeaderHost} from './view/header.js';
-import type {ViewTailHost} from './view/tail.js';
-import {followTail, TAIL_ID, tailLine} from './transcript/tail.js';
-import {createRowCache, normalizeAnchor, renderedLine, sameAnchor, scrollAnchor, visibleWindow, type Anchor, type VisibleRow} from './transcript/scroll.js';
-import {
-	createLayoutCache,
-	emptySpan,
-	lineSpan,
-	markAt,
-	rowCells,
-	selectedText,
-	spanOf,
-	wordSpan,
-	type Mark,
-	type Span,
-} from './transcript/selection.js';
-
-type Line = {id: number; text: string; tone?: ThemeTone; welcome?: boolean; alert?: boolean; banner?: boolean; actions?: readonly PrintAction[]; render?: (width: number) => string | RenderedPrint; wrapped?: {width: number; rows: string[]} | undefined};
-
-type Pending = {id: number; resolve: () => void; reject: (error: Error) => void};
-
-type Mounted = {id: number; element: UiElement; activity?: boolean};
-
-type ActivityInfo = {agent: boolean};
-
-type Focus = 'main' | 'panel';
-
-type MouseListener = {mountId: number; fn: (event: ViewMouseEvent) => boolean | void};
-
-export type AppMouse = {
-	onMouse(listener: (e: MouseInputEvent) => void): () => void;
-	setWanted(on: boolean): void;
-	pause(): void;
-	resume(): void;
-};
-
-const ACTIVITY_FLUSH_MS = 100;
-const MAX_TIMER_MS = 2 ** 31 - 1;
-export const MAX_LINES = 5000;
-const TITLE_MAX = 200;
-const SPLIT_MIN_COLUMNS = COLUMN_BREAKPOINTS.normal;
-const MAX_MOUSE_LISTENERS = 8;
-const RUN_LINE_MAX = 4096;
-const MULTI_CLICK_MS = 400;
-const COPY_NOTICE_MS = 4000;
-export const AUTO_PANEL_GRACE_MS = 3000;
-// A view may print its first lines late (the chat's banner intro); the welcome waits so it does not jump below them.
-export const WELCOME_HOLD_MS = 2000;
-
-export const WELCOME = 'yena — type "help" for the list of commands';
-export const WELCOME_WITH_VIEW = [
-	'press Tab (or Ctrl+T) to open the console',
-	'Shift+← / Shift+→ move the focus between the chat and the console',
-	'in the console: "help" lists the commands, "settings" opens the settings',
-].join('\n');
-
-export type PanelGeometry = {split: boolean; panelColumns: number; mainColumns: number; panelRows: number};
-
-export function panelGeometry(columns: number, rows: number, open: boolean, share = DEFAULT_PREFS.panelShare): PanelGeometry {
-	const panelRows = Math.max(3, rows);
-	if (!open) return {split: false, panelColumns: 0, mainColumns: columns, panelRows};
-	if (columns < SPLIT_MIN_COLUMNS) return {split: false, panelColumns: columns, mainColumns: 0, panelRows};
-	const panelColumns = Math.min(columns - 30, Math.max(28, Math.round(columns * share)));
-	return {split: true, panelColumns, mainColumns: columns - panelColumns, panelRows};
-}
-
-// Without the side panel the main column ends at the terminal's last column; a full-width row there can wrap and scroll the frame.
-export function titleColumns(geo: PanelGeometry): number {
-	return geo.split ? geo.mainColumns : Math.max(1, geo.mainColumns - 1);
-}
-
-export function shareAtBorder(columns: number, x: number): number {
-	const {panelColumns} = panelGeometry(columns, 0, true, (columns - x) / columns);
-	return panelColumns / columns;
-}
-
-const autostartCommands = (commands: Command[]): Command[] =>
-	commands.filter(command => {
-		try {
-			return command?.autostart === true && typeof command.run === 'function';
-		} catch {
-			return false;
-		}
-	});
-
-const subInfo = (s: CatalogSub): ViewCommandInfo => ({
-	name: s.name,
-	description: s.description,
-	...(s.usage !== '' && {usage: s.usage}),
-	...(s.aliases.length > 0 && {aliases: [...s.aliases]}),
-	...(s.subs.length > 0 && {subcommands: s.subs.map(subInfo)}),
-});
-
-let nextId = 0;
-
-/** The Yena banner as a console line: the logo, the versions and the modules, drawn again at each width. */
-function bannerLine(build: BuildInfo, notes?: BannerNotes): Line {
-	const scrub = (s: string) => sanitizeText(s, 400);
-	const draw = (columns: number) => formatBanner({build, model: null, columns, ...(notes && {notes: notes.get()})}, scrub);
-	return {id: nextId++, text: draw(80), render: w => draw(w), banner: true};
-}
-
-const MAX_ALERTS = 5;
-const ALERT_CHARS = 300;
-
-/** A notice the host or a module sends after start ({text, detail?}), printed like a startup alert but calmer. */
-export const NOTICE_TOPIC = 'yena.notice';
-
-export function alertLines(alerts: unknown, mark: {sign: string; tone: ThemeTone} = {sign: '!', tone: 'warn'}): {text: string; tone?: ThemeTone}[] {
-	if (!Array.isArray(alerts)) return [];
-	const lines: {text: string; tone?: ThemeTone}[] = [];
-	for (const alert of alerts.slice(0, MAX_ALERTS) as {text?: unknown; detail?: unknown}[]) {
-		const text = sanitizeText(alert?.text, ALERT_CHARS);
-		if (!text) continue;
-		lines.push({text: `${mark.sign} ${text}`, tone: mark.tone});
-		const detail = sanitizeText(alert?.detail, ALERT_CHARS);
-		if (detail) lines.push({text: `  ${detail}`, tone: 'muted'});
-	}
-	return lines;
-}
-let nextMountId = 0;
+import {followTail, TAIL_ID} from './transcript/tail.js';
+import {type Anchor, createRowCache, normalizeAnchor, sameAnchor, scrollAnchor, type VisibleRow, visibleWindow} from './transcript/scroll.js';
+import {createLayoutCache, type Mark, rowCells, type Span} from './transcript/selection.js';
+import type {ActivityInfo, AppMouse, Focus, Line, Mounted, Pending} from './app/types.js';
+import {newId} from './app/ids.js';
+import {ACTIVITY_FLUSH_MS, AUTO_PANEL_GRACE_MS, MAX_LINES, MAX_TIMER_MS} from './app/limits.js';
+import {panelGeometry, titleColumns} from './app/geometry.js';
+import {alertLines, bannerLine, NOTICE_TOPIC, WELCOME, WELCOME_HOLD_MS, WELCOME_WITH_VIEW} from './app/notices.js';
+import {autostartCommands} from './app/commands.js';
+import {viewHosts} from './app/views.js';
+import {useCopy} from './app/use-copy.js';
+import {mounts} from './app/mounts.js';
+import {commandRunner} from './app/run.js';
+import {lineRunner} from './app/submit.js';
+import {useAppMouse} from './app/use-mouse.js';
 
 export default function App({
 	registry,
@@ -226,13 +85,13 @@ export default function App({
 		// A console that starts on its own shows the banner a view (the chat) would show.
 		...(build && autostartCommands(registry.commands).length === 0 ? [bannerLine(build, bannerNotes)] : []),
 		{
-			id: nextId++,
+			id: newId(),
 			...(autostartCommands(registry.commands).length > 0
 				? {text: WELCOME_WITH_VIEW, tone: 'muted' as const}
 				: {text: WELCOME, tone: 'ok' as const}),
 			welcome: true,
 		},
-		...alertLines(alerts).map(l => ({id: nextId++, ...l, alert: true})),
+		...alertLines(alerts).map(l => ({id: newId(), ...l, alert: true})),
 	]);
 	const [sections, setSections] = useState<PanelSection[]>([]);
 	const [tail, setTail] = useState<Line | null>(null);
@@ -360,171 +219,8 @@ export default function App({
 		};
 	}, [events]);
 
-	const startOwner = () => {
-		owners.current++;
-		clearGrace();
-		const l = live.current;
-		if (!l.side || l.panelOpen || autoOpened.current) return;
-		autoOpened.current = true;
-		autoEpoch.current = panelEpoch.current;
-		setPanelOpen(true);
-		refreshCatalog();
-		setFocus(l.columns >= SPLIT_MIN_COLUMNS ? 'main' : 'panel');
-	};
-	const endOwner = () => {
-		owners.current = Math.max(0, owners.current - 1);
-		if (owners.current > 0 || !autoOpened.current) return;
-		if (panelEpoch.current !== autoEpoch.current) {
-			autoOpened.current = false;
-			return;
-		}
-		clearGrace();
-		graceTimer.current = setTimeout(() => {
-			graceTimer.current = null;
-			if (!alive.current || owners.current > 0 || !autoOpened.current) return;
-			autoOpened.current = false;
-			if (panelEpoch.current !== autoEpoch.current) return;
-			setPanelOpen(false);
-			setFocus('main');
-		}, graceMs);
-	};
-
-	const moveFocus = (direction: FocusDirection): boolean => {
-		const l = live.current;
-		if (!l.side || !l.panelOpen || !l.split) return false;
-		const to: Focus = direction === 'right' ? 'panel' : 'main';
-		if (l.active === to) return false;
-		panelEpoch.current++;
-		setFocus(to);
-		return true;
-	};
-
-	const submitRef = useRef<(raw: string, source?: RunSource) => Promise<void>>(async () => {});
-
-	const togglePanel = (): boolean => {
-		const l = live.current;
-		if (!l.side) return false;
-		panelEpoch.current++;
-		autoOpened.current = false;
-		const open = !l.panelOpen;
-		if (open) refreshCatalog();
-		setPanelOpen(open);
-		setFocus(open ? 'panel' : 'main');
-		return true;
-	};
-
-	const openMounts = useRef(new Set<number>());
-	const mouseListeners = useRef<Record<MountTarget, Set<MouseListener>>>({main: new Set(), panel: new Set()});
-	const dropMount = (target: MountTarget, mountId: number) => {
-		openMounts.current.delete(mountId);
-		for (const l of [...mouseListeners.current[target]]) if (l.mountId === mountId) mouseListeners.current[target].delete(l);
-	};
-
-	const makeHost = (target: MountTarget, mountId: number): ViewHost & ViewMouseHost & ViewCommandHost & ViewHeaderHost & ViewTailHost => ({
-		runLine: line => {
-			if (typeof line !== 'string' || line.length > RUN_LINE_MAX || /[\p{Cc}\p{Cf}]/u.test(line)) return false;
-			let parsed: ReturnType<typeof parseLine>;
-			try {
-				parsed = parseLine(line);
-			} catch (error) {
-				if (error instanceof LineError) return false;
-				throw error;
-			}
-			if (!parsed || !registry.find(parsed.name)) return false;
-			const l = live.current;
-			if (l.side && !l.panelOpen) {
-				refreshCatalog();
-				setPanelOpen(true);
-			}
-			void submitRef.current(line, {view: target});
-			return true;
-		},
-		listCommands: () =>
-			buildCatalog(registry.commands).commands.map(c => ({
-				name: c.name,
-				description: c.description,
-				...(c.usage !== undefined && {usage: c.usage}),
-				...(c.subs.length > 0 && {subcommands: c.subs.map(subInfo)}),
-			})),
-		subscribeMouse: fn => {
-			const set = mouseListeners.current[target];
-			if (typeof fn !== 'function' || !openMounts.current.has(mountId) || set.size >= MAX_MOUSE_LISTENERS) return () => {};
-			const entry: MouseListener = {mountId, fn};
-			set.add(entry);
-			return () => {
-				set.delete(entry);
-			};
-		},
-		isFocused: () => live.current.active === target,
-		columns: () => (target === 'main' ? live.current.mainColumns : live.current.panelInner),
-		rows: () => (target === 'main' ? live.current.rows : live.current.panelViewRows),
-		subscribe: listener => {
-			listeners.current.add(listener);
-			return () => {
-				listeners.current.delete(listener);
-			};
-		},
-		move: (direction: FocusDirection) => {
-			if ((target === 'main' && direction !== 'right') || (target === 'panel' && direction !== 'left')) return false;
-			return moveFocus(direction);
-		},
-		isHostKey,
-		togglePanel,
-		quit: () => exit(),
-		setTitle: (title, detail) => {
-			if (target !== 'main' || pending.current.main?.id !== mountId) return;
-			const clean = typeof title === 'string' ? sanitizeText(title, TITLE_MAX) : '';
-			const extra = typeof detail === 'string' ? sanitizeText(detail, TITLE_MAX) : '';
-			setMainTitle(prev =>
-				clean === '' ? undefined : prev?.title === clean && prev.detail === extra ? prev : {title: clean, detail: extra},
-			);
-		},
-		setHeader: element => {
-			if (target !== 'main' || pending.current.main?.id !== mountId) return;
-			setMainHeader(element === null || element === undefined || element === false ? undefined : {id: mountId, element});
-		},
-		setTail: rows => {
-			if (target !== 'main' || pending.current.main?.id !== mountId || !Array.isArray(rows)) return;
-			const next = tailLine(rows.map(String), widthRef.current) as Line | null;
-			setTail(prev => (prev?.text === next?.text && prev?.wrapped?.width === next?.wrapped?.width ? prev : next));
-		},
-	});
-
-	// A question of a line typed in the main view: the focus goes back there once it is answered.
-	const focusBack = useRef<number | undefined>(undefined);
-
-	const settle = (target: MountTarget, id: number, error?: Error) => {
-		const current = pending.current[target];
-		if (!current || current.id !== id) return;
-		pending.current[target] = null;
-		dropMount(target, id);
-		let agentView = false;
-		if (target === 'main') {
-			setMain(null);
-			setMainTitle(undefined);
-			setMainHeader(undefined);
-			setTail(null);
-			setFocus('panel');
-		} else {
-			setPanelView(null);
-			if (focusBack.current === id) {
-				focusBack.current = undefined;
-				setFocus('main');
-				live.current = {...live.current, active: 'main'};
-			}
-			const info = activityMounts.current.get(id);
-			activityMounts.current.delete(id);
-			agentView = info?.agent === true;
-			if (info) endOwner();
-		}
-		if (error) {
-			log.warn('view failed', {id, err: error});
-			current.reject(error);
-		} else {
-			log.debug('view closed', {id, ...(agentView && {agent: true})});
-			current.resolve();
-		}
-	};
+	const widthRef = useRef(Math.max(1, columns - 1));
+	const {openMounts, settle, makeHost, dropMount, startOwner, focusBack, endOwner, togglePanel, submitRef, moveFocus, mouseListeners} = viewHosts({registry, log, graceMs, exit, setTail, refreshCatalog, setMain, setMainTitle, setMainHeader, setPanelView, setPanelOpen, setFocus, pending, live, listeners, panelEpoch, activityMounts, autoOpened, autoEpoch, owners, graceTimer, alive, clearGrace, widthRef});
 
 	useEffect(
 		() => () => {
@@ -558,48 +254,11 @@ export default function App({
 	const shownRowsRef = useRef<VisibleRow[]>([]);
 	const [press] = useState(() => createPressFlash());
 	const pressed = usePressFlash(press);
-	const [copyNotice, setCopyNotice] = useState<string | undefined>(undefined);
-	const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-	useEffect(
-		() => () => {
-			if (noticeTimer.current) clearTimeout(noticeTimer.current);
-		},
-		[],
-	);
-	const showCopyNotice = (text: string) => {
-		if (noticeTimer.current) clearTimeout(noticeTimer.current);
-		setCopyNotice(text);
-		noticeTimer.current = setTimeout(() => {
-			noticeTimer.current = null;
-			if (alive.current) setCopyNotice(undefined);
-		}, COPY_NOTICE_MS);
-	};
-	// Every copy goes through here: it is kept so Ctrl+X can show it where the terminal does not take OSC 52.
-	const lastCopied = useRef<string | undefined>(undefined);
-	const copyText = (text: string): boolean => {
-		const ok = copyToClipboard(stdout, text);
-		if (ok) lastCopied.current = text;
-		return ok;
-	};
-	const copiedNotice = (text: string) =>
-		showCopyNotice(copyText(text) ? `Copied ${text.length} character${text.length === 1 ? '' : 's'} · not in the clipboard? ${SHOW_COPIED_HINT}` : 'Too long to copy');
-	const showCopied = () => {
-		const text = lastCopied.current;
-		if (text === undefined) return showCopyNotice('Nothing copied yet');
-		runSuspended(suspendTerminal, () => showPlain(text, stdout), {mouse, input}).catch((error: unknown) => {
-			log.warn('showing the copied text failed', {errClass: error instanceof Error ? error.name : typeof error});
-			if (alive.current) showCopyNotice('Could not show the copied text');
-		});
-	};
-	const clearSelection = () => {
-		dragRef.current = null;
-		setSelection(null);
-	};
+	const {copyText, clearSelection, showCopied, copiedNotice, copyNotice} = useCopy({log, mouse, input, showPlain, suspendTerminal, stdout, alive, setSelection, dragRef});
 	// The live end of the main view (a streaming answer) scrolls with the printed lines, as their last one.
 	const shownLines = useMemo(() => (tail ? [...lines, tail] : lines), [lines, tail]);
 	const linesRef = useRef(shownLines);
 	linesRef.current = shownLines;
-	const widthRef = useRef(Math.max(1, columns - 1));
 	const shownWidth = side ? geo.mainColumns : columns;
 	if (shownWidth > 0) widthRef.current = Math.max(1, shownWidth - 1);
 	const width = widthRef.current;
@@ -649,7 +308,7 @@ export default function App({
 	const printMain = (text: string, tone?: ThemeTone, options?: PrintOptions) => {
 		const actions = cleanActions(options?.actions);
 		const render = typeof options?.render === 'function' ? options.render : undefined;
-		const line = {id: nextId++, text, tone, ...(actions && {actions}), ...(render && {render})};
+		const line = {id: newId(), text, tone, ...(actions && {actions}), ...(render && {render})};
 		if (welcomeBelowNext.current) releaseWelcome(line);
 		else setLines(prev => [...prev, line].slice(-MAX_LINES));
 	};
@@ -727,7 +386,7 @@ export default function App({
 	});
 	const printPanel = (text: string, tone?: ThemeTone, options?: PrintOptions, sectionId?: number) => {
 		const render = typeof options?.render === 'function' ? options.render : undefined;
-		const added: PanelEntry[] = render ? [{id: nextId++, text, tone, render}] : text.split(/\r?\n/).map(part => ({id: nextId++, text: part, tone}));
+		const added: PanelEntry[] = render ? [{id: newId(), text, tone, render}] : text.split(/\r?\n/).map(part => ({id: newId(), text: part, tone}));
 		setSections(prev => appendEntries(prev, sectionId, added, Date.now()));
 	};
 	const printPanelStyled = (blocks: unknown, sectionId?: number) => {
@@ -778,7 +437,7 @@ export default function App({
 	const printConsoleStyled = (blocks: unknown, sectionId?: number) => (sideRef.current ? printPanelStyled(blocks, sectionId) : printMainStyled(blocks));
 	const openBridgeSection: NonNullable<Parameters<typeof createCommandBridge>[0]['section']> = start => {
 		if (!sideRef.current) return undefined;
-		const id = nextId++;
+		const id = newId();
 		setSections(prev => beginSection(prev, {id, echo: start.line, caller: start.caller}, Date.now()));
 		return {
 			tee: (text, tone) => printPanel(text, tone, undefined, id),
@@ -787,85 +446,7 @@ export default function App({
 		};
 	};
 
-	const mountActivity = (
-		build: (control: MountControl) => UiElement,
-		print: (text: string) => void,
-		agent: boolean,
-	): AgentViewHandle => {
-		const refused = (error: Error): AgentViewHandle => ({done: Promise.reject(error), close: () => {}});
-		if (pending.current.panel) return refused(new Error('A view is already mounted'));
-		const id = nextMountId++;
-		openMounts.current.add(id);
-		const control: MountControl = {close: () => settle('panel', id), print, host: makeHost('panel', id)};
-		let element: UiElement;
-		try {
-			element = build(control);
-		} catch (error) {
-			dropMount('panel', id);
-			return refused(error instanceof Error ? error : new Error(String(error)));
-		}
-		let resolve!: () => void;
-		let reject!: (error: Error) => void;
-		const done = new Promise<void>((res, rej) => {
-			resolve = res;
-			reject = rej;
-		});
-		pending.current.panel = {id, resolve, reject};
-		activityMounts.current.set(id, {agent});
-		log.debug('view mounted', {id, ...(agent ? {agent: true} : {activity: true})});
-		setPanelView({id, element, activity: true});
-		startOwner();
-		return {done, close: () => settle('panel', id)};
-	};
-
-	const mount =
-		(fallbackPrint: (text: string) => void, onMain: () => void): NonNullable<CommandContext['mount']> =>
-		(build, options) => {
-			if (options?.activity === true) {
-				if (options.target !== 'panel') return Promise.reject(new Error('Activity views can only be shown in the console panel'));
-				return mountActivity(build, fallbackPrint, false).done;
-			}
-			return new Promise<void>((resolve, reject) => {
-				const target: MountTarget = options?.target === 'panel' ? 'panel' : 'main';
-				if (pending.current[target]) {
-					reject(new Error('A view is already mounted'));
-					return;
-				}
-				const id = nextMountId++;
-				openMounts.current.add(id);
-				const control: MountControl = {
-					close: () => settle(target, id),
-					print: target === 'main' ? (text, options) => printMain(text, undefined, options) : fallbackPrint,
-					host: makeHost(target, id),
-					copyToClipboard: copyText,
-					...(target === 'main' && {refresh: () => redrawLines(() => true)}),
-				};
-				let element: UiElement;
-				try {
-					element = build(control);
-				} catch (error) {
-					dropMount(target, id);
-					reject(error instanceof Error ? error : new Error(String(error)));
-					return;
-				}
-				pending.current[target] = {id, resolve, reject};
-				log.debug('view mounted', {id});
-				if (target === 'main') {
-					onMain();
-					holdWelcome();
-					transcriptScroll.current?.cancel();
-					toBottomRef.current = false;
-					setAnchor(null);
-					clearSelection();
-					setMain({id, element});
-					setFocus('main');
-				} else {
-					setPanelView({id, element});
-					if (pending.current.main && live.current.active === 'main') focusBack.current = id;
-					setFocus('panel');
-				}
-			});
-		};
+	const {mountActivity, mount} = mounts({log, setMain, setPanelView, setFocus, pending, live, activityMounts, openMounts, settle, makeHost, dropMount, startOwner, focusBack, setAnchor, toBottomRef, copyText, clearSelection, holdWelcome, printMain, redrawLines, transcriptScroll});
 
 	const clearAll = () => {
 		clearSelection();
@@ -899,122 +480,21 @@ export default function App({
 	});
 	const commandBridge = bridgeRef.current;
 
-	const makeCtx = (
-		print: (text: string, tone?: ThemeTone, options?: PrintOptions) => void,
-		styled: (blocks: readonly StyledBlock[]) => void,
-		source?: RunSource,
-	): CommandContext => {
-		let ownsMain = false;
-		const out = (text: string, tone?: ThemeTone, options?: PrintOptions) => (ownsMain ? printMain : print)(text, tone, options);
-		const ctx: CommandContext = {
-			print: (text, options) => out(text, undefined, options),
-			printStyled: blocks => (ownsMain ? printMainStyled : styled)(blocks),
-			clear: clearAll,
-			exit,
-			copyToClipboard: copyText,
-			suspend: fn => runSuspended(suspendTerminal, fn, {mouse, input}),
-			mount: mount(
-				text => out(text),
-				() => {
-					ownsMain = true;
-				},
-			),
-			commandBridge,
-		};
-		return source ? withRunSource(ctx, source) : ctx;
-	};
-
-	const runCommand = async (
-		command: Command,
-		name: string,
-		args: string[],
-		print: (text: string, tone?: ThemeTone, options?: PrintOptions) => void,
-		styled: (blocks: readonly StyledBlock[]) => void,
-		source?: RunSource,
-	): Promise<boolean> => {
-		try {
-			await command.run(args, makeCtx(print, styled, source));
-			return true;
-		} catch (error) {
-			const fields = errorLogFields(error);
-			if (fields.kind === 'usage') log.info('command failed', {command: name, ...fields});
-			else {
-				const frames = stackFrames(error);
-				log.warn('command failed', {command: name, ...fields, ...(frames !== undefined && {stack: frames})});
-			}
-			errorLines(error).forEach((text, i) => print(i === 0 ? `Error: ${text}` : `  ${text}`, 'error'));
-			return false;
-		} finally {
-			refreshCatalog();
-		}
-	};
+	const {runCommand} = commandRunner({log, mouse, input, exit, suspendTerminal, refreshCatalog, copyText, printMain, printMainStyled, mount, clearAll, commandBridge});
 
 	useEffect(() => {
 		for (const command of autostartCommands(registry.commands)) {
 			let name = 'unknown';
 			try {
 				name = String(command.name);
-			} catch {}
+			} catch {
+				// quiet: a command object may throw on any read; it runs under "unknown"
+			}
 			void runCommand(command, name, [], printMain, printMainStyled);
 		}
 	}, [registry]);
 
-	const handleSubmit = async (raw: string, source?: RunSource) => {
-		const line = raw.trim();
-		if (isQuitLine(line)) {
-			if (side && panelOpen) togglePanel();
-			else exit();
-			return;
-		}
-		const sectionId = sideRef.current ? nextId++ : undefined;
-		if (sectionId !== undefined) setSections(prev => beginSection(prev, {id: sectionId, echo: raw}, Date.now()));
-		else printMain(`${glyph('prompt', {ascii: useAscii})} ${sanitizeText(raw, 4096)}`, 'muted');
-		const print = (text: string, tone?: ThemeTone, options?: PrintOptions) => printConsole(text, tone, options, sectionId);
-		const printStyled = (blocks: unknown) => printConsoleStyled(blocks, sectionId);
-		const end = (status: 'ok' | 'failed', note?: string) => {
-			if (sectionId !== undefined) setSections(prev => endSection(prev, sectionId, status, Date.now(), note));
-		};
-		const failUnexpected = (error: unknown): never => {
-			end('failed', error instanceof Error ? error.message : String(error));
-			throw error;
-		};
-		let parsed: ReturnType<typeof parseLine>;
-		try {
-			parsed = parseLine(raw);
-		} catch (error) {
-			if (!(error instanceof LineError)) return failUnexpected(error);
-			setHistory(prev => (prev.at(-1) === line ? prev : [...prev, line]));
-			errorLines(error).forEach((text, i) => print(i === 0 ? `Error: ${text}` : `  ${text}`, 'error'));
-			end('failed');
-			return;
-		}
-		if (!parsed) {
-			end('ok');
-			return;
-		}
-		const {name, args} = parsed;
-
-		setHistory(prev => (prev.at(-1) === line ? prev : [...prev, line]));
-
-		let command: Command | undefined;
-		try {
-			// "/clan start", as the chat takes it.
-			command = registry.find(name) ?? (name.startsWith('/') ? registry.find(name.slice(1)) : undefined);
-		} catch (error) {
-			return failUnexpected(error);
-		}
-		if (!command) {
-			log.debug('unknown command', {unknownCommand: true});
-			for (const text of unknownCommandLines(catalog, name)) print(text, 'error');
-			end('failed');
-			return;
-		}
-		try {
-			end((await runCommand(command, name, args, print, printStyled, source)) ? 'ok' : 'failed');
-		} catch (error) {
-			return failUnexpected(error);
-		}
-	};
+	const {handleSubmit} = lineRunner({registry, log, exit, setSections, catalog, setHistory, panelOpen, side, useAscii, togglePanel, printMain, sideRef, printConsole, printConsoleStyled, runCommand});
 
 	submitRef.current = handleSubmit;
 
@@ -1067,216 +547,7 @@ export default function App({
 		const height = (ref: {current: DOMElement | null}): number => (ref.current ? measureElement(ref.current).height : 0);
 		return frameMetrics().setLiveHeightProbe(() => (mainViewRef.current ? height(headerRef) + height(mainViewRef) : height(consoleBodyRef)));
 	}, []);
-	const shownPanelRows = useRef<readonly PanelRow[]>([]);
-	const dispatchToView = (target: MountTarget, e: MouseInputEvent, rect: Rect, region?: 'header'): boolean => {
-		const mountId = pending.current[target]?.id;
-		if (mountId === undefined || e.kind === 'drag') return false;
-		const local = toLocal(rect, e.x, e.y);
-		const event: ViewMouseEvent = Object.freeze({
-			kind: e.kind,
-			button: e.button,
-			...(e.wheel !== undefined && {wheel: e.wheel}),
-			x: local.x,
-			y: local.y,
-			width: rect.width,
-			height: rect.height,
-			shift: e.shift,
-			meta: e.meta,
-			ctrl: e.ctrl,
-			...(region !== undefined && {region}),
-		});
-		for (const l of [...mouseListeners.current[target]]) {
-			if (l.mountId !== mountId) continue;
-			try {
-				if (l.fn(event) === true) return true;
-			} catch {
-				continue;
-			}
-		}
-		return false;
-	};
-	const rowUnder = (e: MouseInputEvent, rect: Rect): VisibleRow | undefined => {
-		const shown = shownRowsRef.current;
-		if (shown.length === 0 || rect.height <= 0) return undefined;
-		const y = Math.max(0, Math.min(rect.height - 1, e.y - rect.y));
-		const index = Math.max(0, Math.min(shown.length - 1, shown.length - (rect.height - y)));
-		return shown[index]!;
-	};
-	const markUnder = (e: MouseInputEvent, rect: Rect): Mark | undefined => {
-		const row = rowUnder(e, rect);
-		if (!row) return undefined;
-		const line = linesRef.current.find(x => x.id === row.id);
-		if (!line) return undefined;
-		const x = Math.max(0, Math.min(rect.width, e.x - rect.x));
-		return markAt(row.id, layoutOf(line, widthRef.current), row.row, x);
-	};
-
-	const copySelection = (span: Span) => {
-		const text = selectedText(linesRef.current, span, layoutOf, widthRef.current);
-		if (text === '') return;
-		copiedNotice(text);
-	};
-
-	const selectionMouse = (e: MouseInputEvent): boolean => {
-		const box = transcriptBoxRef.current;
-		const drag = dragRef.current;
-		if (e.kind === 'drag') {
-			if (!drag || !box) return false;
-			const abs: Rect = measureElement(box);
-			transcriptScroll.current?.finish();
-			if (e.y < abs.y) scrollBy(1);
-			else if (e.y >= abs.y + abs.height) scrollBy(-1);
-			const head = markUnder(e, abs);
-			if (!head) return true;
-			drag.moved = true;
-			setSelection(spanOf(drag.anchor, head));
-			return true;
-		}
-		if (e.kind === 'release') {
-			if (!drag) return false;
-			dragRef.current = null;
-			const current = selectionRef.current;
-			if (drag.moved && current && !emptySpan(current)) copySelection(current);
-			return true;
-		}
-		if (e.kind !== 'press' || e.button !== 'left' || !box) return false;
-		const abs: Rect = measureElement(box);
-		if (!inside(abs, e.x, e.y)) {
-			clearSelection();
-			return false;
-		}
-		const mark = markUnder(e, abs);
-		if (!mark) {
-			clearSelection();
-			return true;
-		}
-		const now = Date.now();
-		const c = clicksRef.current;
-		const count = now - c.at <= MULTI_CLICK_MS && c.x === e.x && c.y === e.y ? (c.count % 3) + 1 : 1;
-		clicksRef.current = {at: now, x: e.x, y: e.y, count};
-		if (count === 1) {
-			const line = linesRef.current.find(x => x.id === mark.id);
-			const action = line && actionAt(renderedLine(line, widthRef.current), layoutOf(line, widthRef.current), mark.offset);
-			if (action) {
-				clearSelection();
-				const under = rowUnder(e, abs);
-				if (under) press.flash(under.key);
-				if ('press' in action) {
-					try {
-						action.press();
-					} catch (error) {
-						log.warn('print action failed', {errClass: error instanceof Error ? error.name : typeof error});
-					}
-					redrawLines(l => l.id === line.id);
-					return true;
-				}
-				copiedNotice(action.copy);
-				return true;
-			}
-			dragRef.current = {anchor: mark, moved: false};
-			setSelection(null);
-			return true;
-		}
-		const line = linesRef.current.find(x => x.id === mark.id);
-		if (!line) return true;
-		const layout = layoutOf(line, widthRef.current);
-		const span = count === 2 ? wordSpan(layout, mark) : lineSpan(layout, mark.id);
-		dragRef.current = null;
-		setSelection(emptySpan(span) ? null : span);
-		if (!emptySpan(span)) copySelection(span);
-		return true;
-	};
-
-	const resizeRef = useRef<number | null>(null);
-	const resizeMouse = (e: MouseInputEvent, l: typeof snapshot, panelRect: Rect | undefined): boolean => {
-		if (resizeRef.current !== null) {
-			if (e.kind === 'drag') {
-				resizeRef.current = shareAtBorder(l.columns, e.x);
-				setDragShare(resizeRef.current);
-			} else if (e.kind === 'release') {
-				setPrefs({panelShare: resizeRef.current});
-				resizeRef.current = null;
-				setDragShare(null);
-			}
-			return true;
-		}
-		if (e.kind !== 'press' || e.button !== 'left' || !l.split || !panelRect) return false;
-		if (e.x !== panelRect.x || !inside(panelRect, e.x, e.y)) return false;
-		clearSelection();
-		panelEpoch.current++;
-		resizeRef.current = shareAtBorder(l.columns, e.x);
-		setDragShare(resizeRef.current);
-		return true;
-	};
-
-	const panelHeaderClick = (e: MouseInputEvent): boolean => {
-		const box = panelOutputRef.current;
-		const shown = shownPanelRows.current;
-		if (!box || shown.length === 0) return false;
-		const rect = measureElement(box);
-		if (!inside(rect, e.x, e.y)) return false;
-		const row = shown[e.y - (rect.y + rect.height - shown.length)];
-		if (!row?.header || row.sectionId === undefined) return false;
-		const id = row.sectionId;
-		setSections(prev => toggleFold(prev, id, expandAllRef.current));
-		return true;
-	};
-
-	const handleMouse = (e: MouseInputEvent) => {
-		if (!getPrefs().mouse) return;
-		if (panelEase.current?.moving() && (e.kind === 'press' || e.wheel !== undefined)) {
-			panelEase.current.finish();
-			return;
-		}
-		const l = live.current;
-		const touchedConsole = (e.kind === 'press' || e.wheel !== undefined) && l.side && l.panelOpen;
-		const panelRect = l.split && panelRef.current ? measureElement(panelRef.current) : undefined;
-		if (resizeMouse(e, l, panelRect)) return;
-		const area = areaAt(e, {side: l.side, panelOpen: l.panelOpen, split: l.split, panelRect});
-		if (touchedConsole && area === 'panel') panelEpoch.current++;
-		if (e.kind === 'press' && e.button === 'left') {
-			if (l.side && l.panelOpen && l.split && area !== l.active) {
-				panelEpoch.current++;
-				setFocus(area);
-				live.current = {...l, active: area};
-			}
-		}
-		if (e.kind === 'press' && e.button === 'left') {
-			const hit = (ref: {current: DOMElement | null}): boolean => !!ref.current && inside(measureElement(ref.current), e.x, e.y);
-			if (area === 'main' && hit(transcriptHintRef)) return mainToBottom();
-			if (area === 'panel' && !l.hasPanelView && hit(panelHintRef)) return panelToBottom();
-			if (area === 'main' && transcriptScroll.current?.moving() && hit(transcriptBoxRef)) return transcriptScroll.current.finish();
-			if (area === 'panel' && outputScroll.current?.moving() && hit(panelOutputRef)) return outputScroll.current.finish();
-		}
-		if (selectionMouse(e)) return;
-		if (e.kind === 'drag') return;
-		if (area === 'main' && l.side && l.hasHeader && headerRef.current) {
-			const headerRect = measureElement(headerRef.current);
-			if (inside(headerRect, e.x, e.y)) {
-				dispatchToView('main', e, headerRect, 'header');
-				return;
-			}
-		}
-		const hasView = area === 'main' ? l.side : l.hasPanelView;
-		const box = area === 'main' ? mainViewRef.current : consoleBodyRef.current;
-		if (hasView && box) {
-			const rect = measureElement(box);
-			if (inside(rect, e.x, e.y)) {
-				if (dispatchToView(area, e, rect)) return;
-				if (area === 'panel') return;
-			}
-		}
-		if (e.kind === 'press' && e.button === 'left') {
-			if (area === 'panel' && !l.hasPanelView && panelHeaderClick(e)) return;
-			if (area === 'panel' && !l.hasPanelView) promptMouse.current?.(e);
-			return;
-		}
-		const delta = wheelDelta(e);
-		if (delta === 0) return;
-		const sign = delta > 0 ? 1 : -1;
-		if (!l.side || area === 'main') scrollMain(sign * wheel.rows(sign, 'main'));
-		else if (!l.hasPanelView) scrollPanel(sign * wheel.rows(sign, 'panel'));
-	};
+	const {handleMouse, shownPanelRows} = useAppMouse({log, setSections, expandAllRef, setFocus, pending, setDragShare, panelEase, snapshot, live, panelEpoch, widthRef, mouseListeners, wheel, layoutOf, selectionRef, setSelection, dragRef, clicksRef, shownRowsRef, press, clearSelection, copiedNotice, linesRef, transcriptBoxRef, redrawLines, transcriptScroll, scrollBy, scrollMain, mainToBottom, outputScroll, scrollPanel, panelToBottom, panelRef, promptMouse, mainViewRef, headerRef, consoleBodyRef, panelOutputRef, panelHintRef, transcriptHintRef});
 	const mouseHandler = useRef(handleMouse);
 	mouseHandler.current = handleMouse;
 	useEffect(() => mouse?.onMouse(e => mouseHandler.current(e)), [mouse]);

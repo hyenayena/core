@@ -16,5 +16,6 @@ export function setTerminalTitle(stream: {isTTY?: boolean; write: (s: string) =>
 		stream.write(titleSequence(title));
 		countRawWrite();
 	} catch {
+		// quiet: the terminal is gone
 	}
 }

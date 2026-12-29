@@ -1,8 +1,13 @@
 {
 	"name": "core",
-	"version": "0.23.43",
+	"version": "0.23.45",
 	"category": "ui",
 	"description": "Core module",
+	"deviations": {
+		"about": "it is a part of the console every host version needs, so it names no host range",
+		"entry": "it is the console itself: the host starts src/main.tsx and src/headless.ts"
+	},
+	"skills": ["skills/diagnose/SKILL.md", "skills/modules/SKILL.md"],
 	"runtime": "node",
 	"entry": "src/main.tsx",
 	"headless": "src/headless.ts",

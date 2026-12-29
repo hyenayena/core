@@ -120,7 +120,9 @@ export function renderGallery(
 			} catch (err) {
 				try {
 					onError?.(section.name, err);
-				} catch {}
+				} catch {
+					// quiet: the failed section is shown below
+				}
 				out.push(...rowsOf([paintTone(`${section.name} failed: ${sanitizeText(message(err), 200)}`, 'error')], width));
 			}
 		});

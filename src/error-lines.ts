@@ -28,7 +28,9 @@ export function errorLogFields(error: unknown): {kind: CommandErrorKind; errClas
 	let code: unknown;
 	try {
 		code = typeof error === 'object' && error !== null ? (error as {code?: unknown}).code : undefined;
-	} catch {}
+	} catch {
+		// quiet: a thrown object may throw on any read
+	}
 	return {
 		kind: commandErrorKind(error),
 		errClass: errorClass(error),

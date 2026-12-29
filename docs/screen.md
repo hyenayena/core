@@ -55,7 +55,7 @@ Console commands print into the panel while a main view is shown, into the scrol
 - **Welcome line:** the start tips (Tab or Ctrl+T opens the console, Shift+←/→ moves the focus, `help` and `settings`).
 - **Mounting a main view clears the transcript**, except the welcome line, so a new chat does not show the previous one. A view that resumes a conversation prints its history itself.
 - **The welcome line waits** for the view's first print (the chat's banner can come late) and goes under it, so it never jumps. A view that prints nothing gets it after `WELCOME_HOLD_MS` (2 s).
-- **Startup alerts:** `Yena.alerts` (optional, `StartupAlert {text, detail?}[]`, from the host) become lines under the welcome line: `! <text>` in yellow, the detail indented in gray. They pass `sanitizeText` (300 code points each, at most 5 alerts; `alertLines` in `src/app.tsx`) and stay when a main view clears the transcript.
+- **Startup alerts:** `Yena.alerts` (optional, `StartupAlert {text, detail?}[]`, from the host) become lines under the welcome line: `! <text>` in yellow, the detail indented in gray. They pass `sanitizeText` (300 code points each, at most 5 alerts; `alertLines` in `src/app/notices.ts`) and stay when a main view clears the transcript.
 
 ## Scrolling the transcript
 
@@ -88,7 +88,7 @@ The `Mouse` setting (default On, key `mouse` in `appearance.json`) switches it l
 
 - **Views first.** A view under the pointer gets the wheel first; a panel view that does not handle it is not scrolled. See [views.md](views.md#mouse-events).
 - **Console output** has its own `↓ N new rows · click` row while scrolled up.
-- **Resizing** starts with a left press exactly on the border, which turns to the focus tone (`accent` while dragging). The release saves the share as `panelShare` (0.1 to 0.9, default 0.4), so it survives restarts and terminal resizes (`panelGeometry`, `shareAtBorder` in `src/app.tsx`). While resizing, nothing else gets the mouse.
+- **Resizing** starts with a left press exactly on the border, which turns to the focus tone (`accent` while dragging). The release saves the share as `panelShare` (0.1 to 0.9, default 0.4), so it survives restarts and terminal resizes (`panelGeometry`, `shareAtBorder` in `src/app/geometry.ts`). While resizing, nothing else gets the mouse.
 
 ### Selecting and copying
 

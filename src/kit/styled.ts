@@ -164,10 +164,14 @@ export function normalizeStyled(input: unknown): NormalStyled {
 				try {
 					const b = normBlock(input[i]);
 					if (b) out.push(Object.freeze(b));
-				} catch {}
+				} catch {
+					// quiet: a command's own object may throw on any read; that block is left out
+				}
 			}
 		}
-	} catch {}
+	} catch {
+		// quiet: a command's own object may throw on any read; what was read is shown
+	}
 	const result = Object.freeze(out);
 	normalized.add(result);
 	return result;

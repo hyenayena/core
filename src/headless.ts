@@ -79,7 +79,9 @@ const headless: HeadlessMain = async (yena, request) => {
 				ms: Date.now() - started,
 				...(status === 'error' && errorLogFields(error)),
 			});
-		} catch {}
+		} catch {
+			// quiet: the logger itself failed
+		}
 	};
 	try {
 		await command.run(parsed.args, ctx);
