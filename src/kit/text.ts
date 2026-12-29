@@ -3,6 +3,7 @@ export {sanitizeText, sanitizeBlock, sanitizeMultilineInput} from '../hints/sani
 export {wrapRows, wrapLines, styledCells, sliceStyledCells, stripStyles} from '../transcript/wrap.js';
 export {tailRows, type TailRows} from './tail.js';
 export {scrubSecretEnv} from './env.js';
+export {noopLog} from '../noop-log.js';
 export {createCapture, MAX_OUTPUT_CHARS, MAX_OUTPUT_LINES, type Capture, type CaptureLimits} from '../agent/capture.js';
 export {windowLine, indexAtCell, type Windowed} from '../hints/viewport.js';
 export {windowStart} from './window.js';

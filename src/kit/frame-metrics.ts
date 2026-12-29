@@ -131,6 +131,7 @@ export function createFrameMetrics(opts: FrameMetricsOptions): FrameMetrics {
 					if (lastHeight !== undefined && h !== lastHeight) changed = true;
 					lastHeight = h;
 				} catch {
+					// quiet: a probe of a view that is gone
 				}
 			}
 			for (const w of targets()) {

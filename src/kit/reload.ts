@@ -11,7 +11,7 @@ export function reportReload(events: EventBus | undefined, notice: ReloadNotice)
 	try {
 		events?.emit(RELOAD_TOPIC, notice);
 	} catch {
-		// A broken subscriber must never stop the reload.
+		// quiet: a broken subscriber must never stop the reload.
 	}
 }
 

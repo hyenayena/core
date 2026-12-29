@@ -214,7 +214,6 @@ export async function runImport(args: string[], ctx: CommandContext, env: Transf
 		out.push(table(result.replaced.map(r => [sanitizeText(r.name, 64), String(r.written), String(r.removed), String(r.kept), String(r.skipped)]), {head: ['Module', 'Written', 'Removed', 'Kept', 'Skipped']}));
 		out.push(line(`Backup of the replaced files: ${sanitizeText(backupDir, 300)}`));
 	}
-	out.push(line(span('Restart yena now (exit, then start it again): modules were changed or their data replaced; running modules still use the old code and data until then.', {tone: 'warn'})));
 	printStyled(ctx, out);
 	const total = (key: 'written' | 'removed' | 'kept' | 'skipped') => result.replaced.reduce((n, r) => n + r[key], 0);
 	env.log.info('import done', {

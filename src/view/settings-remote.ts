@@ -56,6 +56,7 @@ export function settingsCalls(tabs: () => SettingsTab[]): UiCalls {
 							const {open: _open, text: field, ...plain} = a;
 							if (!field) return plain;
 							const {initial, set: _set, ...rest} = field;
+							// quiet: the field opens empty
 							return {...plain, text: {...rest, initial: await Promise.resolve(initial()).catch(() => '')}};
 						}),
 					),

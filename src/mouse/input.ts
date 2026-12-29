@@ -101,6 +101,7 @@ export function createInputProxy(
 			try {
 				listener(event);
 			} catch {
+				// quiet: one listener's failure must not stop the event for the others
 			}
 		}
 	};

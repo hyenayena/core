@@ -60,6 +60,7 @@ export function createEasedSize(
 			try {
 				fn();
 			} catch {
+				// quiet: one listener's failure must not stop the frame for the others
 			}
 		}
 	};

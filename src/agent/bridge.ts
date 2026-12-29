@@ -140,7 +140,9 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 						...(viewForced && {viewForced: true}),
 						...fields,
 					});
-				} catch {}
+				} catch {
+					// quiet: the logger itself failed
+				}
 			}
 			const failedNote =
 				status !== 'ok' && status !== 'off'
@@ -152,7 +154,9 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 				try {
 					if (failedNote === undefined) open.end('ok');
 					else open.end('failed', failedNote);
-				} catch {}
+				} catch (err) {
+					deps.log.debug('command section not closed', {err});
+				}
 			} else if (failedNote !== undefined) {
 				safeTee(`[${caller}] ${failedNote}`, 'muted');
 			}
@@ -160,7 +164,9 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 				running = false;
 				try {
 					deps.endRun?.();
-				} catch {}
+				} catch (err) {
+					deps.log.warn('end of an agent command not handled', {err});
+				}
 			}
 			return result;
 		};
@@ -168,7 +174,9 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 		const safeTee = (text: string, tone?: ThemeTone) => {
 			try {
 				(section ?? deps).tee(text, tone);
-			} catch {}
+			} catch (err) {
+				deps.log.debug('command line not shown', {err});
+			}
 		};
 
 		try {
@@ -180,7 +188,9 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 			const echo = sanitizeText(raw, MAX_LINE);
 			try {
 				section = deps.section?.({line: echo, caller});
-			} catch {}
+			} catch (err) {
+				deps.log.debug('command section not opened', {err});
+			}
 			if (!section) safeTee(`[${caller}] > ${echo}`, 'accent');
 			if (raw.trim() === '') return finish('invalid', '', 'the line is empty');
 			if (raw.length > MAX_LINE) return finish('invalid', '', `the line is longer than ${MAX_LINE} characters`);
@@ -242,7 +252,9 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 			running = true;
 			try {
 				deps.beforeRun?.();
-			} catch {}
+			} catch (err) {
+				deps.log.warn('start of an agent command not handled', {err});
+			}
 			const controller = new AbortController();
 			let capturing = true;
 			let ended = false;
@@ -253,7 +265,9 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 				for (const handle of [...views]) {
 					try {
 						handle.close();
-					} catch {}
+					} catch {
+						// quiet: a view that is closed already
+					}
 				}
 			};
 
@@ -274,7 +288,9 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 					if (teeStyled) {
 						try {
 							teeStyled(styled);
-						} catch {}
+						} catch (err) {
+							deps.log.debug('command output not shown', {err});
+						}
 					} else if (plain !== '') safeTee(plain);
 					if (capturing && plain !== '') capture(plain);
 				},
@@ -311,7 +327,9 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 					let panel = false;
 					try {
 						panel = options?.target === 'panel';
-					} catch {}
+					} catch {
+						// quiet: a command's object may throw on any read
+					}
 					if (!panel) return Promise.reject(new Error('Assistant commands can only show views in the console panel'));
 					let handle: AgentViewHandle;
 					try {
@@ -344,7 +362,9 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 					busy = false;
 					try {
 						deps.afterRun?.();
-					} catch {}
+					} catch (err) {
+						deps.log.warn('agent command not followed up', {err});
+					}
 				});
 
 			const outcome = await raceRun(execution, clampTimeout(req.timeoutMs), signal);

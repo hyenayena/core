@@ -1,0 +1,9 @@
+export const ACTIVITY_FLUSH_MS = 100;
+export const MAX_TIMER_MS = 2 ** 31 - 1;
+export const MAX_LINES = 5000;
+export const TITLE_MAX = 200;
+export const MAX_MOUSE_LISTENERS = 8;
+export const RUN_LINE_MAX = 4096;
+export const MULTI_CLICK_MS = 400;
+export const COPY_NOTICE_MS = 4000;
+export const AUTO_PANEL_GRACE_MS = 3000;

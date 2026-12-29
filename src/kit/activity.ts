@@ -30,7 +30,7 @@ export function reportActivity(events: EventBus | undefined, report: ActivityRep
 	try {
 		events?.emit(ACTIVITY_TOPIC, report);
 	} catch {
-		// A broken subscriber must never fail the work that reports progress.
+		// quiet: a broken subscriber must never fail the work that reports progress.
 	}
 }
 

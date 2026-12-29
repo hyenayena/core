@@ -40,6 +40,7 @@ export function copyToClipboard(
 		countRawWrite();
 		ok = true;
 	} catch {
+		// quiet: ok stays false, and the caller tells the user
 	}
 	const dir = env[CLIPBOARD_DIR_ENV];
 	if (dir && writeClipboardFile(dir, text)) ok = true;

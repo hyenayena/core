@@ -24,6 +24,7 @@ export function createPressFlash({clock = frameClock, reduced = reducedMotion}: 
 			try {
 				fn();
 			} catch {
+				// quiet: one listener's failure must not stop the others
 			}
 		}
 	};
