@@ -107,3 +107,24 @@ test('timeout and abort close the view at once, after the signal aborted, and ke
 		}
 	}
 });
+
+test('the time of a command stands still while it waits for the user', async () => {
+	const asks: Command = {
+		name: 'asks',
+		description: 'a',
+		agent: 'safe',
+		run: async (_args, ctx) => ctx.print(String(await ctx.confirm!('Sure?'))),
+	};
+	const bridge = createCommandBridge({
+		find: n => (n === 'asks' ? asks : undefined),
+		catalog: () => buildCatalog([asks]),
+		mode: () => 'policy',
+		tee: () => {},
+		clear: () => {},
+		exit: () => {},
+		log: fakeLogger().log,
+	});
+	const r = await bridge.run({line: 'asks', caller: 't', timeoutMs: MIN_TIMEOUT_MS, confirm: () => new Promise(resolve => setTimeout(() => resolve(true), MIN_TIMEOUT_MS + 300))});
+	assert.equal(r.status, 'ok');
+	assert.equal(r.output, 'true');
+});

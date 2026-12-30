@@ -256,6 +256,7 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 				deps.log.warn('start of an agent command not handled', {err});
 			}
 			const controller = new AbortController();
+			const budget = createBudget(clampTimeout(req.timeoutMs));
 			let capturing = true;
 			let ended = false;
 			const views = new Set<AgentViewHandle>();
@@ -301,6 +302,7 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 				confirm: async question => {
 					const ask = req.confirm;
 					if (typeof ask !== 'function' || ended || controller.signal.aborted) return false;
+					const answered = budget.hold();
 					try {
 						const answer = await raceAbort(
 							ask({
@@ -315,6 +317,8 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 						return answer === true;
 					} catch {
 						return false;
+					} finally {
+						answered();
 					}
 				},
 			};
@@ -367,7 +371,7 @@ export function createCommandBridge(deps: BridgeDeps): CommandBridge {
 					}
 				});
 
-			const outcome = await raceRun(execution, clampTimeout(req.timeoutMs), signal);
+			const outcome = await raceRun(execution, budget, signal);
 			capturing = false;
 			if (outcome !== 'done') {
 				ended = true;
@@ -410,17 +414,60 @@ function raceAbort<T>(promise: Promise<T>, signal: AbortSignal | undefined): Pro
 	});
 }
 
-function raceRun(execution: Promise<void>, timeoutMs: number, signal: AbortSignal | undefined): Promise<'done' | 'timeout' | 'aborted'> {
+type Budget = {start(onEnd: () => void): void; stop(): void; hold(): () => void};
+
+/** The time a command may take. It stands still while the user is asked: they may answer hours later. */
+function createBudget(timeoutMs: number): Budget {
+	let left = timeoutMs;
+	let held = 0;
+	let since = 0;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let end: (() => void) | undefined;
+	const go = (): void => {
+		if (!end || held > 0) return;
+		since = performance.now();
+		timer = setTimeout(end, left);
+	};
+	const pause = (): void => {
+		if (timer === undefined) return;
+		clearTimeout(timer);
+		timer = undefined;
+		left = Math.max(0, left - (performance.now() - since));
+	};
+	return {
+		start(onEnd) {
+			end = onEnd;
+			go();
+		},
+		stop() {
+			pause();
+			end = undefined;
+		},
+		hold() {
+			held++;
+			pause();
+			let over = false;
+			return () => {
+				if (over) return;
+				over = true;
+				held--;
+				go();
+			};
+		},
+	};
+}
+
+function raceRun(execution: Promise<void>, budget: Budget, signal: AbortSignal | undefined): Promise<'done' | 'timeout' | 'aborted'> {
 	return new Promise(resolve => {
 		const onAbort = () => finish('aborted');
-		const timer = setTimeout(() => finish('timeout'), timeoutMs);
 		const finish = (v: 'done' | 'timeout' | 'aborted') => {
-			clearTimeout(timer);
+			budget.stop();
 			signal?.removeEventListener('abort', onAbort);
 			resolve(v);
 		};
 		if (signal?.aborted) return finish('aborted');
 		signal?.addEventListener('abort', onAbort, {once: true});
+		budget.start(() => finish('timeout'));
 		void execution.then(() => finish('done'));
 	});
 }
