@@ -14,7 +14,10 @@ export function focusMove(key?: KeyLike): FocusDirection | undefined {
 // Shows the last copied text on the plain terminal, for terminals the copy does not reach.
 export const isShowCopied = (input: string, key?: KeyLike): boolean => Boolean(key?.ctrl) && input === 'x';
 
-export const isHostKey = (input: string, key?: KeyLike): boolean => isConsoleToggle(input, key) || focusMove(key) !== undefined || isShowCopied(input, key);
+/** The next tab over the console; after the last one they fold. */
+export const isTabKey = (input: string, key?: KeyLike): boolean => Boolean(key?.ctrl) && input === 'n';
+
+export const isHostKey = (input: string, key?: KeyLike): boolean => isTabKey(input, key) || isConsoleToggle(input, key) || focusMove(key) !== undefined || isShowCopied(input, key);
 
 const QUIT_LINES = new Set([':q', ':q!']);
 

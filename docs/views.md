@@ -92,6 +92,27 @@ Options of `control.print(text, options)`:
 
 `ctx.copyToClipboard(text)` writes OSC 52 (base64, so the text cannot carry escapes; at most 50 000 characters; `src/view/clipboard.ts`).
 
+## A tab over the console
+
+`addPanelTab(tab)` (`kit/text.ts`) puts a tab over the console in the side panel. Add it when there is something to show and remove it when there is not: without tabs the panel is all console.
+
+```ts
+const tab = addPanelTab({
+	id: 'mymodule.jobs',
+	title: () => `Jobs ${running}`,
+	rows: ({columns, maxRows, now, spinner}) => jobRows(columns, maxRows),
+	live: () => running > 0,
+});
+tab.update(); // what it shows changed
+tab.remove();
+```
+
+- **`rows`** are no wider than `columns`, plain or styled, at most `maxRows`. `now` and `spinner` must not change how many there are.
+- **`live`** draws the tab again twice a second, for clocks and a mark that blinks.
+- **`press(x, y)`** gets a left click on a row.
+- **`panelTabsShown()`** and `subscribePanelTabs(fn)` tell whether the tabs are on the screen, so that a module can show a row elsewhere while they are not. Folded tabs count as shown.
+- At most 16 tabs. Code that throws shows a note in its tab.
+
 ## A settings tab
 
 A command that declares `settings` gets a tab in the settings screen: `SettingsTab {title, settings: Setting[], actions?: SettingAction[]}`. Settings are choices with `get` and `set`.

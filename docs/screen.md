@@ -24,6 +24,7 @@ How core's screen behaves. For views of your own see [views.md](views.md). Back 
 | Ctrl+T, `§` | Toggle too. `§` is what Ctrl+§ sends in most terminals, so it cannot be typed |
 | Shift+← / Shift+→ | Move the input between the main view and the open console |
 | ← on an empty console line | Moves to the main view |
+| Ctrl+N | The next [tab over the console](#tabs-over-the-console); after the last one they fold |
 | → with an empty draft in the chat | Moves back to the console |
 
 - Opening focuses the console, closing focuses the main view.
@@ -49,6 +50,16 @@ Console commands print into the panel while a main view is shown, into the scrol
 - **Folding:** the last two sections and a running one stay open. An older one with output folds to its header with `+N` lines. Ctrl+O (console focused, no panel view) opens or folds all; a click on a header toggles it.
 - **Limits:** at most 100 sections and 500 output rows, the oldest dropped. The panel scrolls by wrapped rows.
 - **Resize:** styled output, and a line printed with `ctx.print(text, {render})`, is laid out again at the new width.
+
+### Tabs over the console
+
+While a module has something to show there, the panel is divided: tabs above, the console below. Without tabs it is all console. A module adds one with `addPanelTab`, see [views.md](views.md#a-tab-over-the-console); the first is the chat's plan. Code: `src/kit/panel-tabs.ts` (the tabs), `src/panel/tabs.ts` (heights, titles), `src/components/PanelTabs.tsx`.
+
+- **Rows:** the tabs take what the shown one needs, at most half of the panel; the console keeps at least 8 rows. In a lower panel there are no tabs.
+- **Choosing:** a click on a title, or Ctrl+N from either side.
+- **Folding:** a click on `▾` or on the title of the shown tab, or Ctrl+N after the last tab, leaves the row of titles; the same unfolds them. It holds until yena restarts, also for tabs that come later.
+- **A tab never opens the panel.** While the panel is closed the module shows its part elsewhere.
+- **A view that takes the whole panel** (the settings, a form) has it without the tabs.
 
 ### Welcome line and alerts
 
