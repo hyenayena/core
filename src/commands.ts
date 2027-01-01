@@ -241,13 +241,13 @@ export function createRegistry(
 			notes: [
 				'Ends this run like exit and starts yena again (code, modules and the start mode are read anew).',
 				'An open chat stops; one kept working in the background (Keep working after exit) goes on and can be reopened with chat. When the reload was typed in that chat or run by its assistant, the chat opens again after the start.',
-				'Works when yena was started with ./yena or ./yena start; ./yena restart restarts the whole container instead.',
+				'Works in an app that can start itself again. The yenapi service is started again with restart.',
 			],
 			agent: 'confirm',
 			run: (_args, ctx) => {
-				if (ctx.headless) throw new Error('reload restarts the running app and cannot run from the terminal; ./yena restart restarts the container');
+				if (ctx.headless) throw new Error('reload restarts the running app and cannot run from the terminal; restart starts the yenapi service again');
 				if (!options.reload) {
-					throw new Error('reload needs the yena script: this app was not started with ./yena or ./yena start, so nothing would start it again; use exit and start it yourself');
+					throw new Error('reload needs an app that can start itself again, and this one cannot; restart starts the yenapi service again');
 				}
 				const source = runSourceOf(ctx);
 				const notice: ReloadNotice =

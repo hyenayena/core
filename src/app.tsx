@@ -17,11 +17,13 @@ import {colorDepth, type ThemeTone} from './kit/theme.js';
 import type {BannerNotes} from './kit/banner.js';
 import {appendEntries, beginSection, endSection, hasFolds, type PanelEntry, type PanelSection, sectionRows} from './panel/sections.js';
 import {normalizeStyled, plainLines, renderStyled} from './kit/styled.js';
-import {focusMove, isConsoleToggle, isFoldToggle, isHostKey, isShowCopied} from './view/keys.js';
+import {focusMove, isConsoleToggle, isFoldToggle, isHostKey, isShowCopied, isTabKey} from './view/keys.js';
 import {ViewLayoutContext} from './view/use-view-host.js';
 import {showPlain as plainTerminal} from './view/show-plain.js';
 import {cleanActions} from './transcript/actions.js';
 import {frameMetrics} from './kit/frame-metrics.js';
+import {nextPanelTab, panelTabsShown, setPanelTabsShown, subscribePanelTabs} from './kit/panel-tabs.js';
+import {tabsHeight, tabsRoom} from './panel/tabs.js';
 import {createPressFlash} from './kit/press-flash.js';
 import {createEasedSize, type EasedSize} from './kit/eased-size.js';
 import {createScrollEase, createWheelAccel, type ScrollEase} from './kit/scroll-ease.js';
@@ -135,8 +137,16 @@ export default function App({
 	const activityShown = side && panelOpen && panelView === null && activityItems.length > 0;
 	const useAscii = asciiGlyphs(process.env);
 
-	const panelViewRows = side ? Math.max(1, drawGeo.panelRows - 1) : Math.max(1, rows - 1);
-	const panelOutputRows = Math.max(0, drawGeo.panelRows - 4 - (activityShown ? 1 : 0));
+	const [, setTabsTick] = useState(0);
+	useEffect(() => subscribePanelTabs(() => setTabsTick(n => n + 1)), []);
+	// A view that takes the whole panel (a form, the settings) has it without the tabs.
+	const panelTabsHeight = side && (panelOpen || panelShown > 0) && !(panelView && !panelView.activity) ? tabsHeight(Math.max(1, panelInner - 1), tabsRoom(drawGeo.panelRows)) : 0;
+	const tabsOnScreen = panelOpen && panelTabsHeight > 0;
+	useEffect(() => setPanelTabsShown(tabsOnScreen), [tabsOnScreen]);
+	useEffect(() => () => setPanelTabsShown(false), []);
+	const consoleRows = drawGeo.panelRows - panelTabsHeight;
+	const panelViewRows = side ? Math.max(1, consoleRows - 1) : Math.max(1, rows - 1);
+	const panelOutputRows = Math.max(0, consoleRows - 4 - (activityShown ? 1 : 0));
 	const snapshot = {
 		columns,
 		active,
@@ -514,6 +524,10 @@ export default function App({
 			moveFocus(direction);
 			return;
 		}
+		if (isTabKey(input, key)) {
+			if (panelTabsShown()) nextPanelTab();
+			return;
+		}
 		if (!isConsoleToggle(input, key)) {
 			if (isFoldToggle(input, key) && active === 'panel' && !panelView) {
 				setExpandAll(v => !v);
@@ -540,6 +554,7 @@ export default function App({
 	const headerRef = useRef<DOMElement>(null);
 	const consoleBodyRef = useRef<DOMElement>(null);
 	const panelOutputRef = useRef<DOMElement>(null);
+	const panelTabsRef = useRef<DOMElement>(null);
 	const panelHintRef = useRef<DOMElement>(null);
 	const transcriptHintRef = useRef<DOMElement>(null);
 	// The dynamic part of the screen; the transcript takes the remaining rows.
@@ -547,7 +562,7 @@ export default function App({
 		const height = (ref: {current: DOMElement | null}): number => (ref.current ? measureElement(ref.current).height : 0);
 		return frameMetrics().setLiveHeightProbe(() => (mainViewRef.current ? height(headerRef) + height(mainViewRef) : height(consoleBodyRef)));
 	}, []);
-	const {handleMouse, shownPanelRows} = useAppMouse({log, setSections, expandAllRef, setFocus, pending, setDragShare, panelEase, snapshot, live, panelEpoch, widthRef, mouseListeners, wheel, layoutOf, selectionRef, setSelection, dragRef, clicksRef, shownRowsRef, press, clearSelection, copiedNotice, linesRef, transcriptBoxRef, redrawLines, transcriptScroll, scrollBy, scrollMain, mainToBottom, outputScroll, scrollPanel, panelToBottom, panelRef, promptMouse, mainViewRef, headerRef, consoleBodyRef, panelOutputRef, panelHintRef, transcriptHintRef});
+	const {handleMouse, shownPanelRows} = useAppMouse({log, setSections, expandAllRef, setFocus, pending, setDragShare, panelEase, snapshot, live, panelEpoch, widthRef, mouseListeners, wheel, layoutOf, selectionRef, setSelection, dragRef, clicksRef, shownRowsRef, press, clearSelection, copiedNotice, linesRef, transcriptBoxRef, redrawLines, transcriptScroll, scrollBy, scrollMain, mainToBottom, outputScroll, scrollPanel, panelToBottom, panelRef, promptMouse, mainViewRef, headerRef, consoleBodyRef, panelOutputRef, panelTabsRef, panelHintRef, transcriptHintRef});
 	const mouseHandler = useRef(handleMouse);
 	mouseHandler.current = handleMouse;
 	useEffect(() => mouse?.onMouse(e => mouseHandler.current(e)), [mouse]);
@@ -596,6 +611,8 @@ export default function App({
 				panelRef={panelRef}
 				bodyRef={consoleBodyRef}
 				outputRef={panelOutputRef}
+				tabsRef={panelTabsRef}
+				tabsHeight={panelTabsHeight}
 				columns={drawGeo.panelColumns}
 				height={drawGeo.panelRows}
 				width={panelWidth}
@@ -610,7 +627,7 @@ export default function App({
 				fresh={Math.min(panelFresh.current, newer)}
 				hintRef={panelHintRef}
 			>
-				{consoleBody(panelInner, drawGeo.panelRows - 1)}
+				{consoleBody(panelInner, consoleRows - 1)}
 			</ConsolePanel>
 		);
 	};

@@ -4,6 +4,7 @@ import {asciiGlyphs} from '../kit/glyphs.js';
 import {inkTone} from '../kit/theme.js';
 import {panelTitleRow} from '../panel/title.js';
 import type {PanelRow} from '../panel/sections.js';
+import PanelTabs from './PanelTabs.js';
 import ActivityLine from './ActivityLine.js';
 import type {ActivityReport} from '../kit/activity.js';
 import {scrollHint} from '../transcript/scroll-hint.js';
@@ -13,6 +14,9 @@ export type ConsolePanelProps = {
 	panelRef: Ref<DOMElement>;
 	bodyRef: Ref<DOMElement>;
 	outputRef: Ref<DOMElement>;
+	tabsRef: Ref<DOMElement>;
+	/** The rows of the tabs over the console; 0: none. */
+	tabsHeight: number;
 	columns: number;
 	height: number;
 	width: number;
@@ -53,6 +57,7 @@ export default function ConsolePanel(p: ConsolePanelProps) {
 			{...(border.dimColor && {borderDimColor: true})}
 			paddingLeft={1}
 		>
+			{p.tabsHeight > 0 && <PanelTabs boxRef={p.tabsRef} width={p.width} height={p.tabsHeight} />}
 			<Box flexShrink={0}>
 				<Text wrap="truncate-end">{title}</Text>
 			</Box>

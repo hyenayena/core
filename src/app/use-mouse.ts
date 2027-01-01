@@ -14,6 +14,8 @@ import {shareAtBorder} from './geometry.js';
 import type {Focus, Line, MouseListener, Pending} from './types.js';
 import type {EasedSize} from '../kit/eased-size.js';
 import type {ScrollEase, WheelAccel} from '../kit/scroll-ease.js';
+import {activePanelTab, choosePanelTab, foldPanelTabs, panelTabsFolded, panelTabsShown} from '../kit/panel-tabs.js';
+import {tabBar} from '../panel/tabs.js';
 import type {PressFlash} from '../kit/press-flash.js';
 
 export type UseAppMouseScope = {
@@ -55,12 +57,13 @@ export type UseAppMouseScope = {
 	headerRef: React.RefObject<DOMElement | null>;
 	consoleBodyRef: React.RefObject<DOMElement | null>;
 	panelOutputRef: React.RefObject<DOMElement | null>;
+	panelTabsRef: React.RefObject<DOMElement | null>;
 	panelHintRef: React.RefObject<DOMElement | null>;
 	transcriptHintRef: React.RefObject<DOMElement | null>;
 };
 
 /** The mouse: views, selection, the border, the console. */
-export function useAppMouse({log, setSections, expandAllRef, setFocus, pending, setDragShare, panelEase, snapshot, live, panelEpoch, widthRef, mouseListeners, wheel, layoutOf, selectionRef, setSelection, dragRef, clicksRef, shownRowsRef, press, clearSelection, copiedNotice, linesRef, transcriptBoxRef, redrawLines, transcriptScroll, scrollBy, scrollMain, mainToBottom, outputScroll, scrollPanel, panelToBottom, panelRef, promptMouse, mainViewRef, headerRef, consoleBodyRef, panelOutputRef, panelHintRef, transcriptHintRef}: UseAppMouseScope) {
+export function useAppMouse({log, setSections, expandAllRef, setFocus, pending, setDragShare, panelEase, snapshot, live, panelEpoch, widthRef, mouseListeners, wheel, layoutOf, selectionRef, setSelection, dragRef, clicksRef, shownRowsRef, press, clearSelection, copiedNotice, linesRef, transcriptBoxRef, redrawLines, transcriptScroll, scrollBy, scrollMain, mainToBottom, outputScroll, scrollPanel, panelToBottom, panelRef, promptMouse, mainViewRef, headerRef, consoleBodyRef, panelOutputRef, panelTabsRef, panelHintRef, transcriptHintRef}: UseAppMouseScope) {
 	const shownPanelRows = useRef<readonly PanelRow[]>([]);
 	const dispatchToView = (target: MountTarget, e: MouseInputEvent, rect: Rect, region?: 'header'): boolean => {
 		const mountId = pending.current[target]?.id;
@@ -216,6 +219,28 @@ export function useAppMouse({log, setSections, expandAllRef, setFocus, pending, 
 		return true;
 	};
 
+	// Over the tabs: a click chooses one, folds them or goes to the one shown; nothing else scrolls from there.
+	const tabsMouse = (e: MouseInputEvent): boolean => {
+		if (!panelTabsShown() || !panelTabsRef.current) return false;
+		const rect = measureElement(panelTabsRef.current);
+		if (!inside(rect, e.x, e.y)) return false;
+		if (e.kind !== 'press' || e.button !== 'left') return e.kind !== 'release';
+		clearSelection();
+		const {x, y} = toLocal(rect, e.x, e.y);
+		if (y === 0) {
+			const spot = tabBar(rect.width - 1).spots.find(s => x >= s.from && x < s.to);
+			if (spot?.id !== undefined) choosePanelTab(spot.id);
+			else if (spot) foldPanelTabs(!panelTabsFolded());
+		} else if (!panelTabsFolded() && y >= 2 && y < rect.height - 1) {
+			try {
+				activePanelTab()?.press?.(x, y - 2);
+			} catch (error) {
+				log.warn('panel tab failed', {errClass: error instanceof Error ? error.name : typeof error});
+			}
+		}
+		return true;
+	};
+
 	const handleMouse = (e: MouseInputEvent) => {
 		if (!getPrefs().mouse) return;
 		if (panelEase.current?.moving() && (e.kind === 'press' || e.wheel !== undefined)) {
@@ -242,6 +267,7 @@ export function useAppMouse({log, setSections, expandAllRef, setFocus, pending, 
 			if (area === 'main' && transcriptScroll.current?.moving() && hit(transcriptBoxRef)) return transcriptScroll.current.finish();
 			if (area === 'panel' && outputScroll.current?.moving() && hit(panelOutputRef)) return outputScroll.current.finish();
 		}
+		if (area === 'panel' && e.kind !== 'drag' && tabsMouse(e)) return;
 		if (selectionMouse(e)) return;
 		if (e.kind === 'drag') return;
 		if (area === 'main' && l.side && l.hasHeader && headerRef.current) {
