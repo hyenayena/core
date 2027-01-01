@@ -79,7 +79,7 @@ test('reload is confirm, calls reload then exit, and refuses without the yena sc
 	const none: string[] = [];
 	await assert.rejects(
 		async () => createRegistry([]).find('reload')!.run([], {...ctxWith([]), exit: () => void none.push('exit')}),
-		/reload needs the yena script/,
+		/reload needs an app that can start itself again/,
 	);
 	assert.deepEqual(none, []);
 
@@ -110,6 +110,6 @@ test('reload reports who ran it before it restarts, and nothing when it refuses'
 	const none: unknown[] = [];
 	const quiet: EventBus = {emit: (_t, payload) => void none.push(payload), on: () => () => {}};
 	await assert.rejects(async () => createRegistry([], undefined, {reload: () => {}, events: quiet}).find('reload')!.run([], {...base, headless: true}), /cannot run from the terminal/);
-	await assert.rejects(async () => createRegistry([], undefined, {events: quiet}).find('reload')!.run([], base), /reload needs the yena script/);
+	await assert.rejects(async () => createRegistry([], undefined, {events: quiet}).find('reload')!.run([], base), /reload needs an app that can start itself again/);
 	assert.deepEqual(none, []);
 });

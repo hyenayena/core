@@ -18,7 +18,10 @@ Everything here applies to the running service at once; nothing has to be built 
 
 ## What to expect
 - A version that does not load goes back to the one before by itself, and the error says why. More: `log problems`.
-- `core`, and what core uses, end with a short restart of the service; the new version is tried apart first.
+- `core`, and what core uses, end with a short restart of the service. The new version is tried apart first, and if the
+  service then does not run with it, the one before comes back at the next start by itself: look at `mod list` after it.
+- `restart` starts the service again (the user is asked); your chat comes back by itself. Only `mode` and, in dev mode,
+  changes of yenapi itself or of `core` need it.
 - npm packages come from the module's `package.json`, Python libraries from `"python": ["name==1.2.3"]` in its
   `yena.json`. Never install them by hand into the module's folder.
 - Install only what the user asked for: a module runs with yena's own rights.
@@ -37,5 +40,9 @@ Never edit an installed module: an update replaces it. The user's changes lie ou
 1. `mod changes start <module> <full path of a new folder>`; add `src/<file>.ts` only if a file has to be replaced.
 2. Prefer `extend.ts`, which adds to the commands or wraps them, and `skills/`. A replaced file can clash with updates.
 3. `mod changes apply <module> <folder>`; the user is asked. If they do not load, those before stay.
+
+To improve the module itself for everyone: clone its repository into a folder in `/tmp`, change it there with its tests,
+raise the version, `mod check` and `mod test` the folder, then `mod install <folder>`. Once it is pushed,
+`mod install <name>` takes it from its repository again. `mod update` skips a module whose folder is gone and says so.
 
 `mod changes list` says what is in effect. After a clash, `mod changes start` gives a folder with both versions marked.

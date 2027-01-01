@@ -1,6 +1,6 @@
 {
 	"name": "core",
-	"version": "0.23.47",
+	"version": "0.23.48",
 	"category": "ui",
 	"description": "Core module",
 	"deviations": {

@@ -20,7 +20,7 @@ export type ServeDeps = {
 	exposeCatalog?: (provider: UiCatalogProvider) => void;
 	/** The host reloads modules: their old commands leave the registry and the new ones are started like at the start. */
 	swap?: (swap: CommandSwap) => void;
-	// Where the service's own output goes (its log on stdout: ./yena logs).
+	// Where the service's own output goes (its log on stdout: ./yenapi logs).
 	write?: (line: string) => void;
 };
 
