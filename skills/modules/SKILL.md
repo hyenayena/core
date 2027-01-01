@@ -13,7 +13,7 @@ Everything here applies to the running service at once; nothing has to be built 
 - `mod install <name>…`: official modules by name, `owner/repo` from GitHub, `./folder` for one made here. Without a
   name: the set yena offers for a start.
 - `mod update [name…]`, `mod remove <name>…`.
-- `mod reload <name>`: after its files changed. A chat or run of that module ends, so say it before reloading the module
+- `mod reload <name>`: after its files changed. A chat of that module, yours too, comes back by itself and gets a note of what was loaded; your turn is cut off there, so save what you need first and say it before reloading the module
   this chat runs on.
 
 ## What to expect

@@ -37,7 +37,7 @@ The user's setting (`Assistant` tab, `agentCommands` in `appearance.json`):
 | `unknown` | No such command |
 | `denied`, `declined`, `off` | The policy, the user or the setting said no |
 | `busy` | Another agent run is on: one at a time, held until the command really settles |
-| `timeout` | Default 60 s, clamped to 1 s to 10 min |
+| `timeout` | Default 60 s, clamped to 1 s to 10 min; it stands still while the command asks the user |
 | `aborted` | The caller's signal |
 
 ### What the command gets
