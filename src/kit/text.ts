@@ -3,7 +3,7 @@ export {sanitizeText, sanitizeBlock, sanitizeMultilineInput} from '../hints/sani
 export {wrapRows, wrapLines, styledCells, sliceStyledCells, stripStyles} from '../transcript/wrap.js';
 export {tailRows, type TailRows} from './tail.js';
 export {scrubSecretEnv} from './env.js';
-export {addPanelTab, panelTabsShown, subscribePanelTabs, type PanelTab, type PanelTabHandle, type PanelTabLook} from './panel-tabs.js';
+export {addPanelTab, panelTabs, panelTabsShown, setPanelTabsShown, subscribePanelTabs, type PanelTab, type PanelTabHandle, type PanelTabLook} from './panel-tabs.js';
 export {noopLog} from '../noop-log.js';
 export {createCapture, MAX_OUTPUT_CHARS, MAX_OUTPUT_LINES, type Capture, type CaptureLimits} from '../agent/capture.js';
 export {windowLine, indexAtCell, type Windowed} from '../hints/viewport.js';
